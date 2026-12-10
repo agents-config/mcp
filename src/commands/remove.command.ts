@@ -22,9 +22,11 @@ import {
   reportStateWarnings,
 } from '$/src/commands/util'
 import { runSync } from '$/src/commands/sync'
+import { formatEmptyTargetsNotice } from '$/src/commands/notices'
 import { loadValidatedConfig, ConfigValidationError } from '$/src/core/store'
 import type { ConfigScope } from '$/src/core/context'
 import { removeManagedPlugin } from '$/src/core/plugins'
+import { resolveTargets } from '$/src/adapters/index'
 
 export const removeCommand = defineCommand({
   meta: {
@@ -96,8 +98,27 @@ export const removeCommand = defineCommand({
     ui.note(`Removed server \`${name}\` from canonical config`)
 
     if (dryRun) {
+      // Zero-target dry-run must mirror the real `runSync` cleanup in the
+      // preview: plan the managed plugin removal (no disk writes) and use the
+      // approved conditional guidance (MCP-9).
+      const targets = resolveTargets({ flag: agentsFlag, state, ctx })
+      if (targets.length === 0) {
+        const removal = removeManagedPlugin({
+          scope,
+          ctx,
+          name,
+          managedPlugins: state.managedPlugins,
+          dryRun: true,
+        })
+        for (const removedPath of removal.removed) {
+          planned.push({ type: 'remove', path: removedPath })
+        }
+      }
       // Dry-run preview of planned file operations (zero disk writes).
       ui.note(formatDryRunActions(planned))
+      if (targets.length === 0) {
+        ui.note(formatEmptyTargetsNotice('remove', { dryRun: true }))
+      }
       return
     }
 
@@ -148,6 +169,7 @@ export const removeCommand = defineCommand({
         // B7: removing a server in a project without targets succeeds and
         // cleans up the managed plugin.
         allowEmptyTargets: true,
+        emptyTargetsContext: 'remove',
       })
       if (summary.errors.length > 0) {
         process.exit(1)

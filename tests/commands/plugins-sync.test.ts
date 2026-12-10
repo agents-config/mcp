@@ -273,9 +273,7 @@ describe('commands sync (B5: skipAgentSync / allowEmptyTargets)', () => {
       const notes = ui.note.mock.calls.map((call) => String(call[0]))
       expect(notes.some((n) => n.includes('No target agents'))).toBe(true)
       expect(notes.some((n) => n.includes('.agents/plugins/'))).toBe(true)
-      expect(notes.some((n) => n.includes('agents-mcp sync --agents'))).toBe(
-        true,
-      )
+      expect(notes.some((n) => n.includes('agents-mcp init'))).toBe(true)
       expect(notes.some((n) => n.startsWith('Synced'))).toBe(false)
     } finally {
       cleanup()
