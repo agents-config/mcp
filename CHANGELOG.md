@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Changed
 
 - Sync state renamed to `.agents/mcp-lock.json` (project) and `~/.agents/mcp-lock.json` (global); schema bumped to `version: 2` with no migration and no legacy `.mcp-sync-state.json` read fallback. A `version: 1` lock is unsupported (warns, treated as empty) and is replaced on the next successful write; the legacy file is left untouched and never read.
