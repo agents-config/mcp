@@ -16,7 +16,7 @@ import {
   persistSyncState,
   loadSyncState,
 } from '$/src/commands/util'
-import { resolveTargetsAsync, getAdapter } from '$/src/adapters/index'
+import { resolveTargets, getAdapter } from '$/src/adapters/index'
 import type { AgentId } from '$/src/adapters/types'
 import { AGENTS_DIR } from '$/src/config'
 import type { CanonicalServer } from '$/src/core/schema'
@@ -96,15 +96,13 @@ export async function runSync(options: SyncOptions): Promise<SyncSummary> {
   }
   const { config, warnings: configWarnings } = validated
 
-  // 2. Resolve targets: flag → state → detection.
+  // 2. Resolve targets: flag → state; detection never authorizes writes.
   // In `skipAgentSync` (`add --no-sync`) there is no agent resolution: the
   // plugin phase still runs, but without native files and without touching
   // agent state.
   const stateResult = loadSyncState(scope, ctx)
   const state = stateResult.state
-  const targets = skipAgentSync
-    ? []
-    : await resolveTargetsAsync({ flag, state, ctx })
+  const targets = skipAgentSync ? [] : resolveTargets({ flag, state, ctx })
 
   if (!skipAgentSync && targets.length === 0 && !allowEmptyTargets) {
     // Strict default: direct `runSync` callers, `remove`, and `import` keep
@@ -367,7 +365,7 @@ export async function runSync(options: SyncOptions): Promise<SyncSummary> {
   } else if (targets.length === 0 && allowEmptyTargets) {
     // `add` without targets: completed with default plugin, no target agents.
     ui.note(
-      'No target agents configured or detected: the default Agent Plugins plugin was generated in .agents/plugins/, but no agent was synced. To sync later, run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`).',
+      'No target agents configured: the default Agent Plugins plugin was generated in .agents/plugins/, but no agent was synced. To sync later, run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`).',
     )
   } else {
     ui.note(

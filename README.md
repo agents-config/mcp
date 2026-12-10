@@ -150,7 +150,7 @@ Remote servers use **Streamable HTTP** (`type: "streamable-http"`) or the legacy
   mcp_config.json    # only when `antigravity` is among the targets
 ```
 
-- **`plugin.json` + `mcp.json`**: generated for **any** server added or synced, regardless of target agents. `agents-mcp add` **always** creates/updates these base plugin files, including with `--no-sync` and when no agent is configured or detected in the project.
+- **`plugin.json` + `mcp.json`**: generated for **any** server added or synced, regardless of target agents. `agents-mcp add` **always** creates/updates these base plugin files, including with `--no-sync` and when no target agent is configured in the project.
 - **`mcp_config.json`**: generated only when `antigravity` is among the targets (`--agents antigravity`, `init`, or `sync`). `stdio` servers map to `{ command, args?, env? }`; `streamable-http` and `sse` servers map to `{ serverUrl, headers? }` (Antigravity's native format).
 - When `agents-mcp add` does not resolve any target agent, the CLI completes the index and base plugin and informs that no agent was synced, directing to `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`).
 - `agents-mcp sync` without targets succeeds: it materializes plugins, prints guidance (`run agents-mcp sync --agents <list>`), and exits `0`.

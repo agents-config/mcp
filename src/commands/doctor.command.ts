@@ -25,7 +25,7 @@ import {
   isYesFlag,
   parseAgentsFlag,
 } from '$/src/commands/util'
-import { resolveTargetsAsync, getAdapter } from '$/src/adapters/index'
+import { resolveTargets, getAdapter } from '$/src/adapters/index'
 import { loadValidatedConfig, ConfigValidationError } from '$/src/core/store'
 import type { LoadValidatedConfigResult } from '$/src/core/store'
 import { loadState } from '$/src/core/state'
@@ -120,7 +120,7 @@ export async function runDoctor(
   // Resolve targets for drift/state checks.
   const stateResult = loadState(scope, ctx)
   const state = stateResult.state
-  const targets = await resolveTargetsAsync({ flag, state, ctx })
+  const targets = resolveTargets({ flag, state, ctx })
 
   // 2. Env check — every placeholder in env/headers/args/url; missing required
   //    var without fallback = error, reported once under ENV (not duplicated

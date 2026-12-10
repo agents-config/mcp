@@ -422,7 +422,7 @@ legacy read. Rules:
   scope, or `~/`, `$XDG_CONFIG_HOME/`, `$APPDATA/` prefixed for global scope.
   It is never used for I/O; native paths are always resolved from the adapter.
 - `targets` is the persisted agent selection. It is the second source of truth for
-  `sync` (after `--agents`, before auto-detection).
+  `sync` (after `--agents`; detection is never used to authorize writes).
 - `names` per agent is the authoritative `previousManagedNames` set.
 - `import` seeds `names` for every agent it read, even with `--no-sync`, and
   preserves `updatedAt` when the portable path and names set are unchanged.
@@ -634,10 +634,12 @@ implementation must satisfy:
 
 - `adapters: readonly AgentAdapter[]` in `AGENT_ORDER`.
 - `getAdapter(id)`, `getAdapters(ids?)`.
-- `detectAgents(ctx)` → agents whose config path exists or whose directory exists
+- `detectAgents(scope, ctx)` → agents whose config path exists or whose directory exists
   (project) / whose global path exists (global).
 - `resolveTargets({ flag, state, ctx })` — precedence: `--agents` → `state.targets`
-  → detection. Unknown ids are a usage error.
+  → `[]` (empty). Detection is never used to authorize writes; `detectAgents` is
+  used only by the interactive `init` wizard as `initialValues` pre-selection.
+  Unknown ids are a usage error.
 
 ---
 
@@ -724,10 +726,10 @@ default are needed, the default wins and the decision is printed.
 
 | Command | Behavior |
 | :--- | :--- |
-| `init` | Create `<scope>/.agents/mcp.json` (`$schema`, `mcpServers: {}`), select agents (multi-select; `--agents` bypasses), persist `targets` in state. Existing file → exit `1` unless `--force` (which writes a `.bak.<timestamp>` first). Never touches `.gitignore`. In non-interactive mode, targets come from `--agents`, else from detection; if neither yields an agent, exit `1` with a hint to pass `--agents` (never assume all six). |
+| `init` | Create `<scope>/.agents/mcp.json` (`$schema`, `mcpServers: {}`), select agents (multi-select; `--agents` bypasses), persist `targets` in state. Existing file → exit `1` unless `--force` (which writes a `.bak.<timestamp>` first). Never touches `.gitignore`. In non-interactive mode, targets come from `--agents` or persisted `state.targets`; zero targets → empty list + guidance (exit `0`), never detection or an exit `1`. Interactive `init` uses detection only as `initialValues` pre-selection. |
 | `import` | Scan every adapter for the active scope, extract, normalize, dedupe/conflict-resolve, apply the secret policy, merge into canonical (existing entries win unless `--force`), seed state names for all scanned agents, then `sync` unless `--no-sync`. Native files are never deleted. |
 | `add <source>` | Resolve source, prompt/accept `--name`, resolve/Create env vars, write canonical, then `sync` unless `--no-sync`. Same name + same normalized definition → exit `0`, no write (idempotent). Same name + different definition → exit `1` with a diff; `--force` overwrites; interactive offers rename. |
-| `sync` | Validate canonical; targets = flag → state → detection; compile per adapter; write; update state; print summary. No targets → exit `1` with a hint (never a silent no-op). Idempotent: a second run produces no byte changes. |
+| `sync` | Validate canonical; targets = `--agents` → `state.targets`; compile per adapter; write; update state; print summary. Zero targets → materialize plugins, print guidance, exit `0`; never writes native agent files. Idempotent: a second run produces no byte changes. |
 | `remove <name>` | Name must exist, else exit `1`. Remove from canonical, then `sync` unless `--no-sync`. |
 | `list` | Read-only table: name, type, command/URL, and per-agent sync status. `--all` includes the global file and marks shadowed entries (project wins). |
 | `doctor` | Schema, env resolution (all string fields), stdio binaries (`PATH` + `PATHEXT`, skip shell builtins), semantic drift per managed entry, unsupported-scope warnings, `.env`-tracked warning, state sanity. Exit `1` on errors; `--strict` promotes warnings. |

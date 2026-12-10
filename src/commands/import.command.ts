@@ -24,7 +24,7 @@ import {
   formatDryRunActions,
 } from '$/src/commands/util'
 import { runSync } from '$/src/commands/sync'
-import { resolveTargetsAsync, adapters } from '$/src/adapters/index'
+import { adapters } from '$/src/adapters/index'
 import { DEFAULT_SCHEMA_URL, AGENT_ORDER } from '$/src/config'
 import { loadValidatedConfig, ConfigValidationError } from '$/src/core/store'
 import { loadState, type SyncState } from '$/src/core/state'

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   detectAgents,
   resolveTargets,
-  resolveTargetsAsync,
   validateAgentFlag,
   adapters,
 } from '$/src/adapters/index'
@@ -62,22 +61,6 @@ describe('adapters index', () => {
       managedPlugins: [],
     }
     expect(resolveTargets({ flag: undefined, state, ctx })).toEqual([])
-  })
-
-  it('resolveTargetsAsync falls back to detection', async () => {
-    const state = {
-      version: 2 as const,
-      scope: 'project' as const,
-      targets: [],
-      agents: {},
-      managedPlugins: [],
-    }
-    const result = await resolveTargetsAsync({
-      flag: undefined,
-      state,
-      ctx,
-    })
-    expect(Array.isArray(result)).toBe(true)
   })
 
   it('adapters has all seven agents', () => {

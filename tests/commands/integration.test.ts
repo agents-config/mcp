@@ -122,7 +122,7 @@ describe('commands integration', () => {
     const { ctx, cleanup } = createSandbox()
     const logged: string[] = []
     try {
-      // Canonical com servidores, mas nenhum arquivo nativo de agente => zero alvos detectados.
+      // Canonical com servidores, mas nenhum arquivo nativo de agente => zero alvos configurados.
       persistCanonicalConfig('project', ctx, {
         $schema: 'https://example.com/schema.json',
         mcpServers: {

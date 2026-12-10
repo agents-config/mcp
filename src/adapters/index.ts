@@ -3,7 +3,9 @@
  * detection, and target resolution.
  *
  * `resolveTargets` implements the precedence: `--agents` flag → persisted
- * `state.targets` → auto-detection. Unknown ids are a usage error.
+ * `state.targets` → none. Detection is intentionally not a fallback and never
+ * authorizes writing native files; it is used only as interactive `init`
+ * pre-selection. Unknown ids are a usage error.
  */
 
 import { z } from 'zod'
@@ -69,7 +71,7 @@ function buildAdapter(
 
 /**
  * Validate `--agents` flag values against known agent ids. Throws a usage
- * error for unknown ids. Shared by `resolveTargets` and `resolveTargetsAsync`.
+ * error for unknown ids. Used by `resolveTargets`.
  */
 export function validateAgentFlag(flag: readonly string[]): AgentId[] {
   const valid = new Set(AGENT_ORDER)
@@ -237,9 +239,12 @@ export async function detectAgents(
 
 /**
  * Resolve the target agents with precedence: `--agents` flag → persisted
- * `state.targets` → auto-detection. Unknown ids are a usage error.
- * Returns an empty array when nothing is resolvable (caller decides whether
- * that is an error).
+ * `state.targets` → none.
+ *
+ * Detection is intentionally not a fallback: detected agents are only a
+ * pre-selection hint in the interactive `init` wizard and must never
+ * authorize writing native files. Returns an empty array when nothing is
+ * explicitly configured; the caller decides whether that is an error.
  */
 export function resolveTargets({
   flag,
@@ -259,26 +264,4 @@ export function resolveTargets({
   }
 
   return []
-}
-
-/**
- * Async variant of resolveTargets that falls back to detection when neither
- * flag nor state targets are available.
- */
-export async function resolveTargetsAsync({
-  flag,
-  state,
-  ctx,
-}: {
-  flag: readonly string[] | undefined
-  state: SyncState
-  ctx: RuntimeContext
-}): Promise<AgentId[]> {
-  if (flag && flag.length > 0) {
-    return validateAgentFlag(flag)
-  }
-  if (state.targets && state.targets.length > 0) {
-    return [...state.targets]
-  }
-  return detectAgents(state.scope, ctx)
 }

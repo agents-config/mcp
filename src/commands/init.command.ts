@@ -5,7 +5,7 @@
  * (multi-select; `--agents` bypasses), persist `targets` in state. Existing
  * file → exit `1` unless `--force` (writes a `.bak.<timestamp>` first). Never
  * touches `.gitignore`. Non-interactive targets come from `--agents` or
- * detection; none → allow empty targets with a guidance hint (B7) instead of
+ * persisted state; none → empty targets with a guidance hint (B7) instead of
  * `exit 1`.
  */
 
@@ -23,11 +23,7 @@ import {
   formatDryRunActions,
   reportStateWarnings,
 } from '$/src/commands/util'
-import {
-  resolveTargetsAsync,
-  detectAgents,
-  adapters,
-} from '$/src/adapters/index'
+import { resolveTargets, detectAgents, adapters } from '$/src/adapters/index'
 import { backupFile } from '$/src/core/fs-atomic'
 import { loadState } from '$/src/core/state'
 import { DEFAULT_SCHEMA_URL } from '$/src/config'
@@ -73,9 +69,9 @@ export const initCommand = defineCommand({
 
     let targets: AgentId[]
     if (agentsFlag) {
-      targets = await resolveTargetsAsync({ flag: agentsFlag, state, ctx })
+      targets = resolveTargets({ flag: agentsFlag, state, ctx })
     } else if (isYesFlag(args) || !ctx.isTTY || ctx.env.CI === 'true') {
-      targets = await resolveTargetsAsync({ flag: undefined, state, ctx })
+      targets = resolveTargets({ flag: undefined, state, ctx })
     } else {
       // Interactive: multi-select agents, pre-select detected agents (B7).
       const detected = await detectAgents(scope, ctx)
@@ -96,7 +92,7 @@ export const initCommand = defineCommand({
 
     if (targets.length === 0) {
       ui.warn(
-        'No target agents configured or detected. Continuing with an empty target list; run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`) to sync later.',
+        'No target agents configured. Continuing with an empty target list; run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`) to sync later.',
       )
     }
 

@@ -19,7 +19,6 @@ import {
   type LoadStateResult,
   type SyncState,
 } from '$/src/core/state'
-import { resolveTargetsAsync } from '$/src/adapters/index'
 import { createUi } from '$/src/index'
 import type { ConfigScope, RuntimeContext } from '$/src/core/context'
 import type { AgentId, AgentAdapter } from '$/src/adapters/types'
@@ -133,21 +132,6 @@ export function persistCanonicalConfig(
   config: Record<string, unknown>,
 ): void {
   writeConfig({ scope, ctx, config })
-}
-
-/**
- * Resolve target agents with precedence flag → state → detection.
- */
-export async function resolveTargetAgents({
-  flag,
-  state,
-  ctx,
-}: {
-  flag: readonly string[] | undefined
-  state: SyncState
-  ctx: RuntimeContext
-}): Promise<AgentId[]> {
-  return resolveTargetsAsync({ flag, state, ctx })
 }
 
 /**

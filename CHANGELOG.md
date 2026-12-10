@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+
+- Stop writing native agent configs for auto-detected agents. `add`, `sync`, `remove`, and non-interactive `init` now resolve targets only from `--agents` or `.agents/mcp-lock.json`; detection remains only as interactive `init` pre-selection. A project with a `.vscode/` directory no longer gets an implicit `.vscode/mcp.json`.
+- `doctor` now audits drift only for configured targets; unmanaged native files are no longer treated as managed state.
+
 ## [0.3.1] - 2026-12-10
 
 ### Fixed
