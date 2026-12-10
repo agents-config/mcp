@@ -12,9 +12,11 @@ import { isStdioServer, isHttpServer } from '$/src/core/schema'
 import { createRuntimeContext } from '$/src/core/context'
 import { createSandbox } from '$/tests/helpers/sandbox'
 
+// Deterministic suite default; win32/darwin are covered by explicit cases below.
 const ctx = createRuntimeContext({
   cwd: '/tmp/proj',
   homeDir: '/tmp/home',
+  platform: 'linux',
   env: {},
   isTTY: false,
 })

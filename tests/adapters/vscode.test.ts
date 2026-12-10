@@ -13,9 +13,11 @@ import { createSandbox } from '$/tests/helpers/sandbox'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+// Deterministic suite default; win32/darwin are covered by explicit cases below.
 const ctx = createRuntimeContext({
   cwd: '/tmp/proj',
   homeDir: '/tmp/home',
+  platform: 'linux',
   env: {},
   isTTY: false,
 })
@@ -109,7 +111,7 @@ describe('vscode adapter identity', () => {
     })
 
     it('probes Code - Insiders when its User dir exists', () => {
-      const { ctx: sctx, cleanup, dir } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         // sctx.platform is linux, sctx.homeDir is sandbox home,
         // sctx.env.XDG_CONFIG_HOME is <home>/.config
@@ -126,7 +128,7 @@ describe('vscode adapter identity', () => {
     })
 
     it('probes VSCodium when Insiders missing but VSCodium present', () => {
-      const { ctx: sctx, cleanup, dir } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         const base = sctx.env.XDG_CONFIG_HOME!
         mkdirSync(join(base, 'VSCodium', 'User'), { recursive: true })
@@ -139,7 +141,7 @@ describe('vscode adapter identity', () => {
     })
 
     it('defaults to Code when no channel User dir exists', () => {
-      const { ctx: sctx, cleanup } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         expect(getConfigPath('global', sctx)).toBe(
           join(sctx.env.XDG_CONFIG_HOME!, 'Code', 'User', 'mcp.json'),
@@ -150,7 +152,7 @@ describe('vscode adapter identity', () => {
     })
 
     it('respects channel order: Code wins over Insiders when both exist', () => {
-      const { ctx: sctx, cleanup } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         const base = sctx.env.XDG_CONFIG_HOME!
         mkdirSync(join(base, 'Code', 'User'), { recursive: true })

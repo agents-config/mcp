@@ -6,13 +6,21 @@ import { execFileSync } from 'node:child_process'
 const root = process.cwd()
 const distDir = resolve(root, 'dist')
 
-// Ensure dist/ is populated by running dist:package before tests
-execFileSync('npm', ['run', 'dist:package'], {
-  cwd: root,
-  stdio: 'pipe',
-})
+function runNpm(script: string): void {
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  execFileSync(npm, ['run', script], {
+    cwd: root,
+    stdio: 'pipe',
+    shell: process.platform === 'win32',
+  })
+}
 
 describe('packaging', () => {
+  beforeAll(() => {
+    runNpm('build')
+    runNpm('dist:package')
+  })
+
   it('dist/package.json has exactly one bin, no dependencies/scripts, engines.node >= 22', () => {
     const distPkg = JSON.parse(
       readFileSync(resolve(distDir, 'package.json'), 'utf8'),
@@ -55,11 +63,6 @@ describe('packaging', () => {
   })
 
   it('dist:package script runs without errors', () => {
-    expect(() => {
-      execFileSync('npm', ['run', 'dist:package'], {
-        cwd: root,
-        stdio: 'pipe',
-      })
-    }).not.toThrow()
+    expect(() => runNpm('dist:package')).not.toThrow()
   })
 })

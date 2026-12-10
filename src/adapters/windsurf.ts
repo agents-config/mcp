@@ -9,7 +9,6 @@
  * Implements MATRIX.md §1, §2, §3, §7.5.
  */
 
-import { join } from 'node:path'
 import { parse } from 'jsonc-parser'
 import { readTextFile } from '$/src/core/fs-atomic'
 import type { RuntimeContext, ConfigScope } from '$/src/core/context'
@@ -25,7 +24,7 @@ import type {
   Warning,
   AdapterContext,
 } from '$/src/adapters/types'
-import { applyServerEntries } from '$/src/adapters/shared'
+import { applyServerEntries, joinPath } from '$/src/adapters/shared'
 
 export const id: AgentId = 'windsurf'
 export const displayName = 'Windsurf'
@@ -47,7 +46,7 @@ export function getConfigPath(
 ): string | null {
   // Windsurf is global-only (§7.5): project scope returns null.
   return scope === 'global'
-    ? join(ctx.homeDir, '.codeium', 'windsurf', 'mcp_config.json')
+    ? joinPath(ctx, ctx.homeDir, '.codeium', 'windsurf', 'mcp_config.json')
     : null
 }
 

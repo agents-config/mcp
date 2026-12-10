@@ -7,10 +7,22 @@
  * CRLF/BOM/comments outside the replaced `rootKey`; aborts on parse error.
  */
 
+import { posix, win32 } from 'node:path'
 import { modify, applyEdits, parse, type ParseError } from 'jsonc-parser'
+import type { RuntimeContext } from '$/src/core/context'
 import type { WarningCode } from '$/src/adapters/types'
 import { makeWarning } from '$/src/adapters/types'
 import type { AgentId, CompileResult, Warning } from '$/src/adapters/types'
+
+/**
+ * Join native paths using the platform declared by the injected context.
+ * Keeps adapters pure and testable: `ctx.platform` decides the separators.
+ */
+export function joinPath(ctx: RuntimeContext, ...segments: string[]): string {
+  return ctx.platform === 'win32'
+    ? win32.join(...segments)
+    : posix.join(...segments)
+}
 
 export interface ApplyServerEntriesOptions {
   /** Names being produced in this sync (the managed set). */

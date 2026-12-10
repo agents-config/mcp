@@ -8,7 +8,6 @@
  * Implements MATRIX.md §1, §2, §3, §7.1.
  */
 
-import { join } from 'node:path'
 import { parse } from 'jsonc-parser'
 import { readTextFile } from '$/src/core/fs-atomic'
 import type { RuntimeContext, ConfigScope } from '$/src/core/context'
@@ -29,7 +28,7 @@ import type {
   Warning,
   AdapterContext,
 } from '$/src/adapters/types'
-import { applyServerEntries } from '$/src/adapters/shared'
+import { applyServerEntries, joinPath } from '$/src/adapters/shared'
 
 export const id: AgentId = 'claude-code'
 export const displayName = 'Claude Code'
@@ -50,8 +49,8 @@ export function getConfigPath(
   ctx: RuntimeContext,
 ): string | null {
   return scope === 'project'
-    ? join(ctx.cwd, '.mcp.json')
-    : join(ctx.homeDir, '.claude.json')
+    ? joinPath(ctx, ctx.cwd, '.mcp.json')
+    : joinPath(ctx, ctx.homeDir, '.claude.json')
 }
 
 export async function detect(
