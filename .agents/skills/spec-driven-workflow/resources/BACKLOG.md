@@ -8,10 +8,10 @@
 
 Prioritized list of product evolutions, features, bug reports, and improvements before entering downstream engineering (`SPEC.md`).
 
-| Order | ID | Title | Type | Class of Service | Status | Value / Impact |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | B1 | <Short item title> | Feature \| Bug \| Improvement | Expedite \| Fixed Date \| Standard \| Intangible | Ready \| Refining \| Idea \| In Downstream \| Done | <Why this matters to users/business> |
-| 2 | B2 | <Short item title> | Feature \| Bug \| Improvement | Standard | Idea | <Why this matters to users/business> |
+| Order | ID | Title | Type | Class of Service | Status | Change | Value / Impact |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | B1 | <Short item title> | Feature \| Bug \| Improvement | Expedite \| Fixed Date \| Standard \| Intangible | Ready \| Refining \| Idea \| In Downstream \| Done | — *(or [`<change-slug>/`](./<change-slug>/))* | <Why this matters to users/business> |
+| 2 | B2 | <Short item title> | Feature \| Bug \| Improvement | Standard | Idea | — | <Why this matters to users/business> |
 
 ---
 
@@ -20,6 +20,7 @@ Prioritized list of product evolutions, features, bug reports, and improvements 
 > Complete this section when an item is refined to `Ready` for handoff to the Architect (`workflow/<change-slug>/SPEC.md`).
 
 - **Backlog ID**: `<B1>`
+- **Change Directory**: — *(linked by Architect as [`<change-slug>/`](./<change-slug>/) when pulled into downstream)*
 - **Type**: Feature | Bug Fix | Enhancement
 - **Class of Service**: Expedite | Fixed Date | Standard | Intangible
 - **Target Release / Urgency**: <e.g., Immediate hotfix, Next sprint, Q4 milestone>

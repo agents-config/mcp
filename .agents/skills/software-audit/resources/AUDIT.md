@@ -1,5 +1,6 @@
 # Software Audit Report
 
+> **File**: `workflow/audits/AUDIT-<YYYYMMDD>-<scope-slug>.md` (one immutable file per audit run)
 > **Project**: <repo name>
 > **Audit ID**: AUDIT-<YYYYMMDD>-<scope-slug>
 > **Auditor**: <agent/human identifier>
@@ -48,7 +49,7 @@
 - **Discovery Method**: `<CodeGraph query: "..." | Repomix pattern: "..." | Manual review | SAST tool: <tool> | SCA tool: <tool> | Linter: <tool>>`
 - **Evidence**:
   ```<language>
-  <code snippet or spec excerpt demonstrating the issue>
+  <code snippet or spec excerpt demonstrating the issue — ALWAYS replace any secret/token/password/key values with <REDACTED>>
   ```
 - **Impact**: <Business/technical consequence if unaddressed — quantify where possible>
 - **Recommendation**: <Specific, actionable remediation with code/config example>
@@ -169,8 +170,8 @@
 
 | Priority | Finding IDs | Owner | Target Date | Dependencies |
 |----------|-------------|-------|-------------|--------------|
-| P0 (Block Release) | AUDIT-..., AUDIT-... | Architect/Worker | <YYYY-MM-DD> | — |
-| P1 (Next Sprint) | AUDIT-..., AUDIT-... | Worker | <YYYY-MM-DD> | — |
+| P0 (Block Release) | AUDIT-..., AUDIT-... | Architect/Developer | <YYYY-MM-DD> | — |
+| P1 (Next Sprint) | AUDIT-..., AUDIT-... | Developer | <YYYY-MM-DD> | — |
 | P2 (Backlog) | AUDIT-..., AUDIT-... | Team | <YYYY-Q<Q>> | <Depends on...> |
 
 ---
@@ -188,11 +189,13 @@
 
 ## Appendix: Tooling Evidence (Optional)
 
+> **Redaction rule**: Never paste raw secrets, tokens, private keys, or unredacted secret-scanner matches into this appendix. Record only sanitized summaries (file path, line number, rule/secret type) with all credential values replaced by `<REDACTED>`.
+
 <details>
-<summary>SAST/SCA/Secrets Scan Outputs</summary>
+<summary>SAST/SCA/Secrets Scan Summaries (Redacted)</summary>
 
 ```
-<Paste relevant tool output here or link to CI artifact>
+<Paste sanitized summary only (counts, file paths, line numbers, rule IDs) — NO raw secret values>
 ```
 
 </details>
