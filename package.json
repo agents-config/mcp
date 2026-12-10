@@ -1,6 +1,6 @@
 {
   "name": "@agents-config/mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "One .agents/mcp.json to rule them all. A tool-agnostic specification and CLI compiler for managing Model Context Protocol (MCP) servers across any AI agent.",
   "keywords": [
     "mcp",
