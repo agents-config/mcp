@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { runDoctor } from '$/src/commands/doctor.command'
+import { describe, expect, it, vi } from 'vitest'
+import { doctorCommand, runDoctor } from '$/src/commands/doctor.command'
 import { runSync } from '$/src/commands/sync'
 import { createRuntimeContext } from '$/src/core/context'
 import { createSandbox } from '$/tests/helpers/sandbox'
 import { persistCanonicalConfig } from '$/src/commands/util'
 import { writeFileAtomic } from '$/src/core/fs-atomic'
-import { writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { writeFileSync, rmSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_SCHEMA_URL } from '$/src/config'
 
@@ -495,6 +495,245 @@ describe('doctor', () => {
         readFileSync(join(ctx.cwd, '.agents', '.mcp-sync-state.json'), 'utf8'),
       ).toBe(legacyContent)
     } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('doctor parse errors (MCP-10)', () => {
+  const canonical = (servers: Record<string, unknown> = {}) => ({
+    $schema: DEFAULT_SCHEMA_URL,
+    mcpServers: servers,
+  })
+  const testServer = {
+    type: 'stdio',
+    command: 'npx',
+    args: ['-y', 'pkg'],
+  }
+
+  it('malformed native file: one PARSE, no false DRIFT', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(canonical({ test: testServer })),
+      )
+      await runSync({
+        scope: 'project',
+        ctx,
+        flag: ['opencode'],
+        dryRun: false,
+        yes: true,
+      })
+
+      const nativePath = join(ctx.cwd, 'opencode.json')
+      writeFileSync(nativePath, '{ "mcp": ')
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['opencode'],
+        dryRun: false,
+        strict: false,
+      })
+      const parse = result.results.filter((r) => r.code === 'PARSE')
+      expect(parse).toHaveLength(1)
+      expect(parse[0]!.severity).toBe('error')
+      expect(parse[0]!.agent).toBe('opencode')
+      expect(parse[0]!.message).toContain(
+        `Malformed config file for agent \`opencode\` at ${nativePath}: failed to parse.`,
+      )
+      expect(parse[0]!.message).toContain(
+        'Fix the syntax errors before running `agents-mcp sync`.',
+      )
+      expect(result.results.filter((r) => r.code === 'DRIFT')).toHaveLength(0)
+      expect(result.errors).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('multi-agent: a malformed agent does not stop the other agent diagnosis', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(canonical({ test: testServer })),
+      )
+      await runSync({
+        scope: 'project',
+        ctx,
+        flag: ['claude-code', 'cursor'],
+        dryRun: false,
+        yes: true,
+      })
+
+      writeFileSync(join(ctx.cwd, '.mcp.json'), '{')
+      rmSync(join(ctx.cwd, '.cursor', 'mcp.json'), { force: true })
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['claude-code', 'cursor'],
+        dryRun: false,
+        strict: false,
+      })
+      const parse = result.results.filter((r) => r.code === 'PARSE')
+      expect(parse).toHaveLength(1)
+      expect(parse[0]!.agent).toBe('claude-code')
+      const drift = result.results.filter((r) => r.code === 'DRIFT')
+      expect(drift.some((r) => r.agent === 'cursor')).toBe(true)
+      expect(drift.some((r) => r.agent === 'claude-code')).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('malformed plugin files: PARSE attributed to antigravity', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(
+          canonical({
+            web: { type: 'streamable-http', url: 'https://example.com/mcp' },
+          }),
+        ),
+      )
+      await runSync({
+        scope: 'project',
+        ctx,
+        flag: ['antigravity'],
+        dryRun: false,
+        yes: true,
+      })
+
+      const pluginDir = join(ctx.cwd, '.agents', 'plugins', 'web')
+      writeFileSync(join(pluginDir, 'mcp.json'), '{')
+      writeFileSync(join(pluginDir, 'mcp_config.json'), '{')
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['antigravity'],
+        dryRun: false,
+        strict: false,
+      })
+      const parse = result.results.filter((r) => r.code === 'PARSE')
+      expect(parse).toHaveLength(2)
+      expect(parse.every((r) => r.agent === 'antigravity')).toBe(true)
+      expect(parse.some((r) => r.message.includes('mcp.json'))).toBe(true)
+      expect(parse.some((r) => r.message.includes('mcp_config.json'))).toBe(
+        true,
+      )
+      expect(result.results.filter((r) => r.code === 'DRIFT')).toHaveLength(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('valid JSONC with comments and trailing commas is not a PARSE', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(canonical({ test: testServer })),
+      )
+      writeFileSync(
+        join(ctx.cwd, 'opencode.json'),
+        `{
+  // managed by agents-mcp
+  "mcp": {
+    "test": {
+      "type": "local",
+      "command": ["npx", "-y", "pkg"],
+    },
+  },
+}
+`,
+      )
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['opencode'],
+        dryRun: false,
+        strict: false,
+      })
+      expect(result.results.filter((r) => r.code === 'PARSE')).toHaveLength(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('empty native file is treated as malformed', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(canonical({ test: testServer })),
+      )
+      writeFileSync(join(ctx.cwd, 'opencode.json'), '  \n\t')
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['opencode'],
+        dryRun: false,
+        strict: false,
+      })
+      const parse = result.results.filter((r) => r.code === 'PARSE')
+      expect(parse).toHaveLength(1)
+      expect(parse[0]!.agent).toBe('opencode')
+      expect(result.errors).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('doctor command exits 1 for PARSE in default and --strict modes', async () => {
+    const { ctx, cleanup } = createSandbox()
+    const originalCwd = process.cwd()
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as NodeJS.Process['exit'])
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      mkdirSync(ctx.cwd, { recursive: true })
+      process.chdir(ctx.cwd)
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify(canonical({ test: testServer })),
+      )
+      await runSync({
+        scope: 'project',
+        ctx,
+        flag: ['opencode'],
+        dryRun: false,
+        yes: true,
+      })
+      writeFileSync(join(ctx.cwd, 'opencode.json'), '{')
+
+      await doctorCommand.run!({
+        args: { yes: true, global: false, strict: false, _: [] },
+        rawArgs: [],
+      } as unknown as Parameters<NonNullable<typeof doctorCommand.run>>[0])
+      expect(exitSpy).toHaveBeenCalledWith(1)
+
+      exitSpy.mockClear()
+      await doctorCommand.run!({
+        args: { yes: true, global: false, strict: true, _: [] },
+        rawArgs: [],
+      } as unknown as Parameters<NonNullable<typeof doctorCommand.run>>[0])
+      expect(exitSpy).toHaveBeenCalledWith(1)
+    } finally {
+      process.chdir(originalCwd)
+      logSpy.mockRestore()
+      warnSpy.mockRestore()
+      errorSpy.mockRestore()
+      exitSpy.mockRestore()
       cleanup()
     }
   })

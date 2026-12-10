@@ -33,6 +33,7 @@ import { parsePlaceholders, SECRET_KEY_RE } from '$/src/core/placeholder'
 import { readDotenv, resolveVar } from '$/src/core/env'
 import { readTextFile } from '$/src/core/fs-atomic'
 import { isGitTracked } from '$/src/core/gitignore'
+import { MANAGED_PLUGIN_FILES } from '$/src/core/plugins'
 import type { ConfigScope, RuntimeContext } from '$/src/core/context'
 import type { CanonicalServer } from '$/src/core/schema'
 import { isStdioServer } from '$/src/core/schema'
@@ -182,17 +183,28 @@ export async function runDoctor(
     if (nativePath === null) continue
     const existing = readTextFile(nativePath)
 
+    // A malformed native file is a parse error, not drift: report it once and
+    // skip this agent so no false DRIFT is emitted (MCP-10).
+    let nativeRoot: Record<string, unknown> | null = null
+    if (existing !== null) {
+      const parsedDoc = parseNativeDocument(existing)
+      if (!parsedDoc.ok) {
+        results.push({
+          code: 'PARSE',
+          severity: 'error',
+          message: `Malformed config file for agent \`${agentId}\` at ${nativePath}: failed to parse. Fix the syntax errors before running \`agents-mcp sync\`.`,
+          agent: agentId,
+        })
+        continue
+      }
+      nativeRoot = extractRoot(parsedDoc.value, adapter.capabilities.rootKey)
+    }
+
     // (a) Extra/orphan managed server names on disk in native files.
     const onDiskNames = new Set<string>()
-    if (existing !== null) {
-      const parsed = parseNativeEntryWhole(
-        existing,
-        adapter.capabilities.rootKey,
-      )
-      if (parsed !== null) {
-        for (const name of Object.keys(parsed)) {
-          onDiskNames.add(name)
-        }
+    if (nativeRoot !== null) {
+      for (const name of Object.keys(nativeRoot)) {
+        onDiskNames.add(name)
       }
     }
     const canonicalNames = new Set(Object.keys(servers))
@@ -220,12 +232,8 @@ export async function runDoctor(
         })
         continue
       }
-      const parsed = parseNativeEntry(
-        existing,
-        name,
-        adapter.capabilities.rootKey,
-      )
-      if (parsed === null) {
+      const parsed = nativeRoot?.[name]
+      if (!isRecord(parsed)) {
         results.push({
           code: 'DRIFT',
           severity: 'warning',
@@ -273,6 +281,30 @@ export async function runDoctor(
           server: name,
         })
       }
+    }
+  }
+
+  // 4b. Plugin file parse check — managed Agent Plugins files are generated for
+  // every canonical server; malformed JSON is a PARSE error, not drift.
+  const pluginsRoot = join(
+    scope === 'project' ? ctx.cwd : ctx.homeDir,
+    '.agents',
+    'plugins',
+  )
+  for (const name of Object.keys(servers)) {
+    const pluginDir = join(pluginsRoot, name)
+    for (const file of MANAGED_PLUGIN_FILES) {
+      const path = join(pluginDir, file)
+      if (!existsSync(path)) continue
+      const content = readTextFile(path)
+      if (content === null) continue
+      if (parseNativeDocument(content).ok) continue
+      results.push({
+        code: 'PARSE',
+        severity: 'error',
+        message: `Malformed config file for agent \`antigravity\` at ${path}: failed to parse. Fix the syntax errors before running \`agents-mcp sync\`.`,
+        agent: 'antigravity',
+      })
     }
   }
 
@@ -435,40 +467,33 @@ function placeholderFields(
   return fields
 }
 
-/** Parse the whole native file object under `rootKey` (best-effort JSONC). */
-function parseNativeEntryWhole(
-  content: string,
-  rootKey: string | undefined,
-): Record<string, unknown> | null {
-  if (!rootKey) return null
+type NativeParseResult = { ok: true; value: unknown } | { ok: false }
+
+/** Parse a native config document; empty/whitespace is malformed. */
+function parseNativeDocument(content: string): NativeParseResult {
+  if (content.trim() === '') return { ok: false }
   try {
     const errors: { error: number; offset: number; length: number }[] = []
-    const parsed = parse(content, errors) as Record<string, unknown>
-    if (errors.length > 0) return null
-    const rootVal = parsed[rootKey]
-    if (rootVal && typeof rootVal === 'object' && !Array.isArray(rootVal)) {
-      return rootVal as Record<string, unknown>
-    }
-    return null
+    const value = parse(content, errors, { allowTrailingComma: true })
+    if (errors.length > 0) return { ok: false }
+    return { ok: true, value }
   } catch {
-    return null
+    return { ok: false }
   }
 }
 
-/** Parse a native file entry for a server name under `rootKey` only. */
-function parseNativeEntry(
-  content: string,
-  name: string,
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Extract the servers root object under `rootKey` (null when absent). */
+function extractRoot(
+  value: unknown,
   rootKey: string | undefined,
 ): Record<string, unknown> | null {
-  if (!rootKey) return null
-  const whole = parseNativeEntryWhole(content, rootKey)
-  if (!whole) return null
-  const entry = whole[name]
-  if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-    return entry as Record<string, unknown>
-  }
-  return null
+  if (!rootKey || !isRecord(value)) return null
+  const rootVal = value[rootKey]
+  return isRecord(rootVal) ? rootVal : null
 }
 
 /** Normalize an entry for drift comparison (strip formatting differences, sort keys). */
