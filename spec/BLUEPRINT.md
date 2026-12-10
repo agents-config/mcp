@@ -848,6 +848,7 @@ Constraints:
 
 - **Exactly one binary:** `agents-mcp`.
 - No runtime `dependencies` in the published manifest.
+- The bundle must be self-contained: `tsup` runs with `noExternal` so runtime packages are inlined, and `dist:package` fails if `dist/index.js` contains any non-builtin import specifier.
 - `npm run dist` runs build → package → publish in that order. Publishing is always manual and happens after a version bump.
 - `dist:build` runs the full `verify` suite, so CI catches drift before publication.
 

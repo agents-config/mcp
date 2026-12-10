@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { resolve } from 'node:path'
+import { findExternalImports } from './self-contained'
 
 const root = process.cwd()
 const distDir = resolve(root, 'dist')
@@ -38,9 +39,18 @@ const distPkg: Record<string, unknown> = {
 }
 
 // 0. Fail fast when the build output is missing, so no partial dist/ is produced
-if (!existsSync(resolve(distDir, 'index.js'))) {
+const bundlePath = resolve(distDir, 'index.js')
+if (!existsSync(bundlePath)) {
   throw new Error(
     'dist/index.js is missing. Run `npm run build` before `npm run dist:package`.',
+  )
+}
+
+const external = findExternalImports(readFileSync(bundlePath, 'utf8'))
+if (external.length > 0) {
+  throw new Error(
+    'dist/index.js imports packages that the published manifest does not declare: ' +
+      `${external.join(', ')}. Bundle them (tsup \`noExternal\`) or declare them in dependencies.`,
   )
 }
 

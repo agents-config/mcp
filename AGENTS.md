@@ -39,7 +39,7 @@ Whenever the user instructs an agent to dispatch or coordinate **developers** (i
 
 - **Runtime:** Node.js `>= 22` (`"type": "module"`, ESM).
 - **Language:** TypeScript 7 (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`, `moduleResolution: "bundler"`). Uses the `$/` path alias relative to `tsconfig.json` without `baseUrl` ([ADR-0009](./docs/decisions/0009-typescript-7-removes-baseurl.md)).
-- **Bundler:** `tsup` (esbuild) outputs a single ESM executable at `dist/index.js` with `#!/usr/bin/env node` shebang and no `.d.ts` declarations ([ADR-0003](./docs/decisions/0003-bundler-tsup.md)).
+- **Bundler:** `tsup` (esbuild) outputs a single ESM executable at `dist/index.js` with `#!/usr/bin/env node` shebang and no `.d.ts` declarations ([ADR-0003](./docs/decisions/0003-bundler-tsup.md)). Runtime dependencies are inlined into the single bundle (`noExternal`); the published manifest has zero `dependencies` ([ADR-0008](./docs/decisions/0008-packaging-and-runtime-floor.md)).
 - **Core libraries:** `citty` (CLI), `@clack/prompts` (interactive UI), `zod` v4 (canonical schema), `jsonc-parser` (comment-preserving AST edits), `string-argv`.
 - **Testing & formatting:** Vitest + `@vitest/coverage-v8` (thresholds on `src/core/**` and `src/adapters/**`: 80% lines, 80% functions, 75% branches) and Prettier (`semi: false`, `singleQuote: true`, `trailingComma: "all"`, `tabWidth: 2`).
 

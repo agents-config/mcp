@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
+### Fixed
+
+- Restore the published CLI: `dist/index.js` now bundles every runtime dependency instead of leaving bare imports to a manifest that declares none, so `npx @agents-config/mcp` no longer fails with `ERR_MODULE_NOT_FOUND`. Packaging now fails if the bundle imports a package the published manifest does not declare.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed
