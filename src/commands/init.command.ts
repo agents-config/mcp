@@ -24,6 +24,7 @@ import {
   reportStateWarnings,
 } from '$/src/commands/util'
 import { resolveTargets, detectAgents, adapters } from '$/src/adapters/index'
+import { formatInitEmptyTargetsNotice } from '$/src/commands/notices'
 import { backupFile } from '$/src/core/fs-atomic'
 import { loadState } from '$/src/core/state'
 import { DEFAULT_SCHEMA_URL } from '$/src/config'
@@ -91,9 +92,7 @@ export const initCommand = defineCommand({
     plannedWrites.push({ type: 'write', path })
 
     if (targets.length === 0) {
-      ui.warn(
-        'No target agents configured. Continuing with an empty target list; run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`) to sync later.',
-      )
+      ui.warn(formatInitEmptyTargetsNotice({ dryRun }))
     }
 
     if (!dryRun) {

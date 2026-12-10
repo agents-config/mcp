@@ -169,7 +169,8 @@ describe('commands integration', () => {
       // Orientacao de "sem alvos" foi impressa.
       const output = logged.join('\n')
       expect(output).toContain('No target agents')
-      expect(output).toContain('agents-mcp sync --agents')
+      expect(output).toContain('--agents <list>')
+      expect(output).toContain('agents-mcp init')
     } finally {
       cleanup()
     }

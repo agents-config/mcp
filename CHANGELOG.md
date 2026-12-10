@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Zero-target CLI guidance is now command-specific and `--dry-run` aware: `add`, `remove`, `sync`, `import`, and `init` no longer claim a plugin was generated when it was cleaned up, synchronized, or not written at all. Dry runs use conditional wording ("would be ...") and keep exit codes and zero-write behavior unchanged (`MCP-9`).
+
 ## [0.3.2] - 2026-12-10
 
 ### Fixed

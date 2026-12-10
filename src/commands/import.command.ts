@@ -24,7 +24,8 @@ import {
   formatDryRunActions,
 } from '$/src/commands/util'
 import { runSync } from '$/src/commands/sync'
-import { adapters } from '$/src/adapters/index'
+import { formatEmptyTargetsNotice } from '$/src/commands/notices'
+import { adapters, resolveTargets } from '$/src/adapters/index'
 import { DEFAULT_SCHEMA_URL, AGENT_ORDER } from '$/src/config'
 import { loadValidatedConfig, ConfigValidationError } from '$/src/core/store'
 import { loadState, type SyncState } from '$/src/core/state'
@@ -322,6 +323,7 @@ export const importCommand = defineCommand({
         dryRun: false,
         yes,
         allowEmptyTargets: true,
+        emptyTargetsContext: 'import',
       })
     } else if (!noSync && dryRun) {
       await runSync({
@@ -331,12 +333,24 @@ export const importCommand = defineCommand({
         dryRun: true,
         yes,
         allowEmptyTargets: true,
+        emptyTargetsContext: 'import',
       })
     }
 
     // Dry-run preview of planned file operations (zero disk writes).
     if (dryRun && plannedWrites.length > 0) {
       ui.note(formatDryRunActions(plannedWrites))
+    }
+
+    // Fresh project (no canonical yet): `runSync` returns before resolving
+    // targets, so surface the approved conditional guidance here (MCP-9).
+    if (
+      dryRun &&
+      !validated &&
+      !noSync &&
+      resolveTargets({ flag: agentsFlag, state, ctx }).length === 0
+    ) {
+      ui.note(formatEmptyTargetsNotice('import', { dryRun: true }))
     }
 
     ui.note(

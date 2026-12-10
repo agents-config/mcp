@@ -25,6 +25,11 @@ import { loadValidatedConfig, ConfigValidationError } from '$/src/core/store'
 import { toPortablePath } from '$/src/core/portable-path'
 import { readTextFile } from '$/src/core/fs-atomic'
 import { syncPluginFiles, removeManagedPlugin } from '$/src/core/plugins'
+import {
+  formatAgentSyncSkippedNotice,
+  formatEmptyTargetsNotice,
+  type EmptyTargetsContext,
+} from '$/src/commands/notices'
 
 export interface SyncOptions {
   scope: ConfigScope
@@ -53,6 +58,12 @@ export interface SyncOptions {
    * plugin.
    */
   onlyPluginNames?: readonly string[]
+  /**
+   * MCP-9: selects the approved zero-target guidance copy for the calling
+   * command. Defaults to the generic `sync` wording so direct `runSync`
+   * callers stay accurate.
+   */
+  emptyTargetsContext?: EmptyTargetsContext
 }
 
 export interface SyncSummary {
@@ -74,6 +85,7 @@ export async function runSync(options: SyncOptions): Promise<SyncSummary> {
     skipAgentSync = false,
     allowEmptyTargets = false,
     onlyPluginNames = undefined,
+    emptyTargetsContext = 'sync',
   } = options
   const { ui } = createUiAndCtx({ yes })
 
@@ -359,14 +371,10 @@ export async function runSync(options: SyncOptions): Promise<SyncSummary> {
     }
   } else if (skipAgentSync) {
     // `add --no-sync`: agents were not synced, only plugins.
-    ui.note(
-      'Agent sync skipped (--no-sync): plugin files were updated in .agents/plugins/ and no agent was synced.',
-    )
+    ui.note(formatAgentSyncSkippedNotice({ dryRun }))
   } else if (targets.length === 0 && allowEmptyTargets) {
-    // `add` without targets: completed with default plugin, no target agents.
-    ui.note(
-      'No target agents configured: the default Agent Plugins plugin was generated in .agents/plugins/, but no agent was synced. To sync later, run `agents-mcp sync --agents <list>` (e.g. `--agents cursor,vscode`).',
-    )
+    // Zero resolvable targets: command-specific guidance (MCP-9).
+    ui.note(formatEmptyTargetsNotice(emptyTargetsContext, { dryRun }))
   } else {
     ui.note(
       `Synced ${targets.length} target(s) across ${written.length} file(s)`,

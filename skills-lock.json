@@ -22,8 +22,8 @@
       "sourceType": "github"
     },
     "codebase-indexing": {
-      "commit": "ed82b4075632e7e20cbd87c83b52c1edc83cfb32",
-      "computedHash": "f0c80bddf40443a78b16ae71c20f9b8b5ee81eafb584db33a22676c988066368",
+      "commit": "c92765f0ebff5eb9de0709d277718d3c578632da",
+      "computedHash": "d48b6521c9591d6393b5fde3037dbc4c920639fb44585559f00d5368e44a2e78",
       "skillPath": "skills/codebase-indexing/SKILL.md",
       "source": "alexbruno/dev-skills",
       "sourceType": "github"
@@ -71,8 +71,8 @@
       "sourceType": "github"
     },
     "software-audit": {
-      "commit": "ed82b4075632e7e20cbd87c83b52c1edc83cfb32",
-      "computedHash": "6f0593bb04139d3091cabd6443d855875a73c1b09de60b52af69a25224737fe1",
+      "commit": "c92765f0ebff5eb9de0709d277718d3c578632da",
+      "computedHash": "31f5a123e097b5125132361b296d10a251bfa2c144d1dfb04963444476cad2df",
       "skillPath": "skills/software-audit/SKILL.md",
       "source": "alexbruno/dev-skills",
       "sourceType": "github"

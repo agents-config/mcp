@@ -11,11 +11,13 @@ description: >-
 
 Maintain a dual indexing setup and **use these indexed artifacts as your primary context** to understand the project's full structure, architecture, and engineering before scanning individual files or running brute-force searches:
 - **CodeGraph** (`.codegraph/`) as the primary source for structural symbol lookup, call paths, and dependency graphs.
-- **Repomix** (`repomix-output.md`) as the primary single-file Markdown snapshot of the repository's layout and implementation.
+- **Repomix** (`.codegraph/repomix-output.md` by default, or `repomix-output.md` at the repo root when `.codegraph/` does not exist) as the primary single-file Markdown snapshot of the repository's layout and implementation.
+
+> **Execution order**: Always run **CodeGraph first** (when supported source files exist and `codegraph` is installed) and **Repomix second**. CodeGraph creates `.codegraph/.gitignore` (`*` / `!.gitignore`), so writing the Repomix snapshot to `.codegraph/repomix-output.md` keeps both local indexes inside `.codegraph/` and automatically ignored by Git without modifying the project's root `.gitignore`.
 
 > **No-Install Guardrail**: This skill **never installs packages** (no `npm install` or auto-downloading via `npx`) and **never modifies host/MCP configuration** (such as `codegraph install`). It only checks whether `codegraph` and `repomix` are already available in the user's environment; if either tool is missing, the agent informs the user and provides step-by-step instructions for the user to install it themselves.
 
-> **Local index rule**: both indexes are **local, persistent working artifacts**. Keep them on disk (never delete them during cleanup), but **do not version them**. CodeGraph creates `.codegraph/.gitignore` by default (keep that behavior), and the Repomix output should be added to the project's `.gitignore`. In a distributed team, different developers, IDEs, agents, and branches would otherwise produce constant merge conflicts over generated indexes.
+> **Local index rule**: both indexes are **local, persistent working artifacts**. Keep them on disk (never delete them during cleanup), but **do not version them**. CodeGraph's `.codegraph/.gitignore` automatically ignores everything inside `.codegraph/` (including `.codegraph/repomix-output.md`). Whenever Repomix writes outside `.codegraph/` (e.g., fallback root `repomix-output.md` or a custom `repomix.config.json` path), verify whether Git ignores it and advise the user to add it to `.gitignore` if untracked — never silently edit `.gitignore`.
 
 Always check whether each tool is available and whether each index already exists before running indexing commands: **initialize** when missing, and **sync/update** when present.
 
@@ -23,7 +25,7 @@ Always check whether each tool is available and whether each index already exist
 
 Before running any CodeGraph command, run a lightweight pre-check: glob for known source extensions (e.g. `*.ts, *.js, *.py, *.go, *.rs, *.java, *.cs, *.php, *.rb`) and common manifest files (`package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `pom.xml`) at the repository root, excluding `node_modules/`, `.git/`, `dist/`, `build/`, `vendor/`, `.codegraph/`.
 
-- **No candidate source files found** → the repo is docs-only. Skip CodeGraph entirely, mark CodeGraph `N/A`, and proceed to `## 2. Repomix`. Repomix is the primary index in docs-only mode.
+- **No candidate source files found** → the repo is docs-only. Skip CodeGraph entirely (do **not** create `.codegraph/`), mark CodeGraph `N/A`, and proceed to `## 2. Repomix`. Repomix is the primary index in docs-only mode.
 - **Candidates exist** → proceed to `## 1. CodeGraph` Availability Check. If `codegraph init` later reports "No supported source files found" (or equivalent), mark CodeGraph `N/A`, skip `codegraph index`, and proceed to `## 2. Repomix`.
 
 **Persistent index policy (always)**: an existing `.codegraph/` is never deleted. If `.codegraph/` exists from a prior run (e.g., the repo later gains source files), it is preserved and `codegraph sync` is attempted when the `codegraph` binary is available.
@@ -85,9 +87,9 @@ codegraph explore "<symbol names, file paths, or architectural question>"
 
 **Discovery rule**: list the tools available in the current agent and pick the match for CodeGraph exploration. If none is exposed, or you are unsure, **fall back to the CLI** (`codegraph explore`) rather than concluding that CodeGraph is unavailable. Never call a hardcoded MCP tool name that the current agent does not expose.
 
-## 2. Repomix (Markdown Priority)
+## 2. Repomix (Markdown Priority — Run After CodeGraph)
 
-Always prioritize **Markdown** (`--style markdown`) for Repomix outputs so the snapshot is readable by both humans and LLMs.
+Always run Repomix **after Step 1 (CodeGraph)** finishes (or is skipped as `N/A`/unavailable), and prioritize **Markdown** (`--style markdown`) so the snapshot is readable by both humans and LLMs.
 
 ### Availability Check (Read-Only)
 
@@ -104,20 +106,22 @@ Before running Repomix, check whether a `repomix` binary is already available in
 
 ### Check & Create vs. Update (Only When `repomix` Is Available)
 
-Check if a Repomix Markdown file (e.g., `repomix-output.md`, or the output path configured in `repomix.config.json`) exists, then run the installed `repomix` binary (or `./node_modules/.bin/repomix`):
+Determine the output path using this priority order, then run the installed `repomix` binary (or `./node_modules/.bin/repomix`) to create or refresh the snapshot:
 
-- **If it does NOT exist** — create it in Markdown format:
-  ```bash
-  repomix --style markdown -o repomix-output.md
-  ```
-- **If it already exists** — re-run the update command to synchronize it with the current codebase:
-  ```bash
-  repomix --style markdown -o repomix-output.md
-  ```
-  *(If `repomix.config.json` is present and already configured with `"style": "markdown"`, running `repomix` updates the configured output file directly.)*
+1. **Existing `repomix.config.json`**: if `repomix.config.json` already configures an output path with `"style": "markdown"`, run `repomix` to update that configured file directly.
+2. **Default (when `.codegraph/` and `.codegraph/.gitignore` exist)**: write inside `.codegraph/` so the snapshot is automatically ignored by Git:
+   ```bash
+   repomix --style markdown -o .codegraph/repomix-output.md
+   ```
+3. **Fallback (when `.codegraph/` does NOT exist — e.g., docs-only mode or `codegraph` unavailable)**: do **not** create `.codegraph/` artificially (an empty `.codegraph/` lacks `.codegraph/.gitignore` and misleads tools checking whether CodeGraph is initialized). Write to the repository root instead:
+   ```bash
+   repomix --style markdown -o repomix-output.md
+   ```
+
+**Git ignore check (advisory, read-only)**: whenever Repomix outputs outside `.codegraph/` (fallback root path or custom `repomix.config.json` path), check `git check-ignore -q <output-path>` inside Git repositories. If the output file is **not** ignored, explicitly advise the user to add `<output-path>` to `.gitignore` so generated snapshots stay out of version control (never silently modify `.gitignore`).
 
 ## 3. Maintenance & Verification
 
-1. **Keep indexes fresh**: Run `codegraph sync` and update the Repomix Markdown file (when those binaries are installed) after significant code changes, branch switches, or merges.
-2. **Keep indexes local but persistent**: `.codegraph/` and the Repomix output are local code-intelligence artifacts. Never delete them during cleanup, but do not version them. Respect CodeGraph's generated `.codegraph/.gitignore`, and if the Repomix output (e.g., `repomix-output.md`) is missing from `.gitignore`, advise the user to add it (do not silently modify `.gitignore`).
-3. **Verify**: Confirm `.codegraph/` responds to `codegraph explore` and `repomix-output.md` (or the configured `.md` file) reflects the latest file tree.
+1. **Keep indexes fresh (CodeGraph → Repomix)**: Run `codegraph sync` first (when applicable/installed), then re-run the Repomix update command (`.codegraph/repomix-output.md`, or the configured/fallback path) after significant code changes, branch switches, or merges.
+2. **Keep indexes local but persistent**: `.codegraph/` and the Repomix output are local code-intelligence artifacts. Never delete them during cleanup, and never version them. Rely on `.codegraph/.gitignore` when writing `.codegraph/repomix-output.md`; for any output outside `.codegraph/`, check `git check-ignore -q <path>` and advise the user to add it to `.gitignore` if missing (do not silently modify `.gitignore`).
+3. **Verify**: Confirm `.codegraph/` responds to `codegraph explore` (when applicable) and the active Repomix Markdown file (`.codegraph/repomix-output.md`, fallback `repomix-output.md`, or configured `.md`) reflects the latest file tree.

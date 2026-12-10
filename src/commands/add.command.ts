@@ -26,6 +26,11 @@ import {
   reportStateWarnings,
 } from '$/src/commands/util'
 import { runSync } from '$/src/commands/sync'
+import {
+  formatAgentSyncSkippedNotice,
+  formatEmptyTargetsNotice,
+} from '$/src/commands/notices'
+import { resolveTargets } from '$/src/adapters/index'
 import { collectInteractiveAddOptions } from '$/src/commands/add-interactive'
 import { resolveDirect } from '$/src/sources/direct'
 import { resolveSource } from '$/src/sources/index'
@@ -312,6 +317,7 @@ export const addCommand = defineCommand({
         skipAgentSync,
         allowEmptyTargets: true,
         onlyPluginNames: [name],
+        emptyTargetsContext: 'add',
       })
 
     /** Reports partial plugin failure and exits with code 1. */
@@ -439,6 +445,18 @@ export const addCommand = defineCommand({
     // --dry-run preview: show planned file operations, zero disk writes.
     if (dryRun && planned.length > 0) {
       ui.note(formatDryRunActions(planned))
+    }
+
+    // Fresh project (no canonical yet): `runSync` returns before resolving
+    // targets, so surface the approved conditional guidance here (MCP-9).
+    if (dryRun && !validated) {
+      if (noSync) {
+        ui.note(formatAgentSyncSkippedNotice({ dryRun: true }))
+      } else if (
+        resolveTargets({ flag: agentsFlag, state, ctx }).length === 0
+      ) {
+        ui.note(formatEmptyTargetsNotice('add', { dryRun: true }))
+      }
     }
 
     if (!dryRun) {
