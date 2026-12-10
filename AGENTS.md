@@ -113,7 +113,8 @@ npm run build         # tsup -> dist/index.js
 
 ## 6. Versioning, Packaging & Release
 
-- **Publish from `dist/` only ([ADR-0008](./docs/decisions/0008-packaging-and-runtime-floor.md)):** Never run `npm publish` from the repository root (`prepublishOnly` intentionally blocks it). Use the official flow: `npm run dist` (`dist:build` → `dist:package` via [`scripts/dist-package.ts`](./scripts/dist-package.ts) → `dist:publish`).
+- **Manual npm publishing only (Mandatory):** Publishing `@agents-config/mcp` to npm **must always be performed manually by the human maintainer in their local terminal**, because npm requires a hardware security key / 2FA confirmation that AI agents cannot complete. Agents **must never** execute `npm publish`, `npm run dist:publish`, or `npm run dist` (which invokes `dist:publish`). When preparing a release, agents should stop after local verification and packaging (`npm run dist:build` → `npm run dist:package` → `npm pack --dry-run ./dist`) and hand off the manual publication step to the maintainer.
+- **Publish from `dist/` only ([ADR-0008](./docs/decisions/0008-packaging-and-runtime-floor.md)):** Never run `npm publish` from the repository root (`prepublishOnly` intentionally blocks it). The maintainer uses the official flow: `npm run dist` (`dist:build` → `dist:package` via [`scripts/dist-package.ts`](./scripts/dist-package.ts) → `dist:publish`).
 - **Disciplined versioning:** Never edit `"version"` manually in `package.json`. Use `npm version <patch|minor|major>` (which triggers `postversion` with `git push --follow-tags`) and keep [`CHANGELOG.md`](./CHANGELOG.md) aligned with Keep a Changelog / SemVer.
 
 ---
