@@ -9,6 +9,7 @@ import type {
 } from '$/src/adapters/types'
 import { createRuntimeContext } from '$/src/core/context'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { parse as jsoncParse } from 'jsonc-parser'
 import { createSandbox } from '$/tests/helpers/sandbox'
 
@@ -411,10 +412,9 @@ describe('adapter contract: RuntimeContext OS-path purity', () => {
   it.each(adapters)(
     'adapter $id source avoids OS-specific globals',
     (adapter) => {
-      const sourcePath = new URL(
-        `../../src/adapters/${adapter.id}.ts`,
-        import.meta.url,
-      ).pathname
+      const sourcePath = fileURLToPath(
+        new URL(`../../src/adapters/${adapter.id}.ts`, import.meta.url),
+      )
       const source = readFileSync(sourcePath, 'utf8')
       for (const { pattern, name } of FORBIDDEN) {
         expect(source, `${adapter.id} must not use ${name}`).not.toMatch(
@@ -423,6 +423,37 @@ describe('adapter contract: RuntimeContext OS-path purity', () => {
       }
     },
   )
+})
+
+describe('adapter contract: platform-dependent path separators', () => {
+  it.each(adapters)('resolves $id paths per ctx.platform', (adapter) => {
+    for (const scope of adapter.capabilities.scopes) {
+      const linux = adapter.getConfigPath(scope, {
+        ...ctx,
+        platform: 'linux',
+        cwd: '/repo',
+        homeDir: '/home/u',
+        env: {},
+      })
+      const win = adapter.getConfigPath(scope, {
+        ...ctx,
+        platform: 'win32',
+        cwd: 'C:\\repo',
+        homeDir: 'C:\\Users\\u',
+        env: {},
+      })
+
+      // Separators must follow the injected ctx.platform, not the host OS.
+      if (linux !== null) {
+        expect(linux).not.toContain('\\')
+        expect(linux.startsWith('/')).toBe(true)
+      }
+      if (win !== null) {
+        expect(win).toContain('\\')
+        expect(win).not.toMatch(/^[A-Za-z]:\//)
+      }
+    }
+  })
 })
 
 describe('adapter contract: detect returns false when no config present', () => {

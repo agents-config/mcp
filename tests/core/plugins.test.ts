@@ -44,13 +44,13 @@ const sseServer: CanonicalServer = {
 describe('plugins.getPluginDir', () => {
   it('constroi o caminho do plugin em project scope', () => {
     expect(getPluginDir('project', ctx, 'github')).toBe(
-      '/tmp/agents-mcp-test/project/.agents/plugins/github',
+      join(ctx.cwd, '.agents', 'plugins', 'github'),
     )
   })
 
   it('constroi o caminho do plugin em global scope', () => {
     expect(getPluginDir('global', ctx, 'github')).toBe(
-      '/tmp/agents-mcp-test/home/.agents/plugins/github',
+      join(ctx.homeDir, '.agents', 'plugins', 'github'),
     )
   })
 })
@@ -166,7 +166,7 @@ describe('plugins.syncPluginFiles', () => {
     expect(result.ok).toBe(true)
     expect(result.written).toHaveLength(3)
     expect(result.written).toContain(
-      '/tmp/agents-mcp-test/project/.agents/plugins/remote/mcp_config.json',
+      join(ctx.cwd, '.agents', 'plugins', 'remote', 'mcp_config.json'),
     )
   })
 

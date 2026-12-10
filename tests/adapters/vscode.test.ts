@@ -11,11 +11,13 @@ import {
 import { createRuntimeContext } from '$/src/core/context'
 import { createSandbox } from '$/tests/helpers/sandbox'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
+// Deterministic suite default; win32/darwin are covered by explicit cases below.
 const ctx = createRuntimeContext({
   cwd: '/tmp/proj',
   homeDir: '/tmp/home',
+  platform: 'linux',
   env: {},
   isTTY: false,
 })
@@ -69,6 +71,22 @@ describe('vscode adapter identity', () => {
       )
     })
 
+    it('linux keeps POSIX separators for segments appended to a native base', () => {
+      // Regression guard for the Windows CI failure: `ctx.platform` decides
+      // the joiner, so a base path containing backslashes must not make the
+      // adapter emit win32 separators for the segments it appends.
+      const simulated = createRuntimeContext({
+        cwd: 'C:\\proj',
+        homeDir: 'C:\\Users\\alex',
+        platform: 'linux',
+        env: { XDG_CONFIG_HOME: 'C:\\Users\\alex\\.config' },
+        isTTY: false,
+      })
+      expect(getConfigPath('global', simulated)).toBe(
+        'C:\\Users\\alex\\.config/Code/User/mcp.json',
+      )
+    })
+
     it('darwin uses Library/Application Support', () => {
       const darwinCtx = createRuntimeContext({
         cwd: '/tmp/proj',
@@ -109,16 +127,19 @@ describe('vscode adapter identity', () => {
     })
 
     it('probes Code - Insiders when its User dir exists', () => {
-      const { ctx: sctx, cleanup, dir } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         // sctx.platform is linux, sctx.homeDir is sandbox home,
-        // sctx.env.XDG_CONFIG_HOME is <home>/.config
+        // sctx.env.XDG_CONFIG_HOME is <home>/.config.
+        // The adapter appends with POSIX separators (ctx.platform), so the
+        // expectation must use `posix.join` even when `base` is a native
+        // Windows path containing backslashes.
         const base = sctx.env.XDG_CONFIG_HOME!
         mkdirSync(join(base, 'Code - Insiders', 'User'), {
           recursive: true,
         })
         expect(getConfigPath('global', sctx)).toBe(
-          join(base, 'Code - Insiders', 'User', 'mcp.json'),
+          posix.join(base, 'Code - Insiders', 'User', 'mcp.json'),
         )
       } finally {
         cleanup()
@@ -126,12 +147,12 @@ describe('vscode adapter identity', () => {
     })
 
     it('probes VSCodium when Insiders missing but VSCodium present', () => {
-      const { ctx: sctx, cleanup, dir } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         const base = sctx.env.XDG_CONFIG_HOME!
         mkdirSync(join(base, 'VSCodium', 'User'), { recursive: true })
         expect(getConfigPath('global', sctx)).toBe(
-          join(base, 'VSCodium', 'User', 'mcp.json'),
+          posix.join(base, 'VSCodium', 'User', 'mcp.json'),
         )
       } finally {
         cleanup()
@@ -139,10 +160,10 @@ describe('vscode adapter identity', () => {
     })
 
     it('defaults to Code when no channel User dir exists', () => {
-      const { ctx: sctx, cleanup } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         expect(getConfigPath('global', sctx)).toBe(
-          join(sctx.env.XDG_CONFIG_HOME!, 'Code', 'User', 'mcp.json'),
+          posix.join(sctx.env.XDG_CONFIG_HOME!, 'Code', 'User', 'mcp.json'),
         )
       } finally {
         cleanup()
@@ -150,13 +171,13 @@ describe('vscode adapter identity', () => {
     })
 
     it('respects channel order: Code wins over Insiders when both exist', () => {
-      const { ctx: sctx, cleanup } = createSandbox()
+      const { ctx: sctx, cleanup } = createSandbox({ platform: 'linux' })
       try {
         const base = sctx.env.XDG_CONFIG_HOME!
         mkdirSync(join(base, 'Code', 'User'), { recursive: true })
         mkdirSync(join(base, 'Code - Insiders', 'User'), { recursive: true })
         expect(getConfigPath('global', sctx)).toBe(
-          join(base, 'Code', 'User', 'mcp.json'),
+          posix.join(base, 'Code', 'User', 'mcp.json'),
         )
       } finally {
         cleanup()

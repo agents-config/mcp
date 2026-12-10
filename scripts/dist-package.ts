@@ -37,6 +37,13 @@ const distPkg: Record<string, unknown> = {
   files: ['index.js'],
 }
 
+// 0. Fail fast when the build output is missing, so no partial dist/ is produced
+if (!existsSync(resolve(distDir, 'index.js'))) {
+  throw new Error(
+    'dist/index.js is missing. Run `npm run build` before `npm run dist:package`.',
+  )
+}
+
 // 1. Create dist/ if missing
 if (!existsSync(distDir)) {
   mkdirSync(distDir, { recursive: true })

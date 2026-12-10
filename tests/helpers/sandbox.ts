@@ -10,7 +10,7 @@ import { createRuntimeContext, type RuntimeContext } from '$/src/core/context'
  * Every path returned is under `os.tmpdir()`. Call `cleanup()` at the end of
  * each test (or in `afterEach`).
  */
-export function createSandbox(): {
+export function createSandbox(overrides: Partial<RuntimeContext> = {}): {
   dir: string
   ctx: RuntimeContext
   cleanup: () => void
@@ -28,6 +28,7 @@ export function createSandbox(): {
     homeDir,
     env,
     isTTY: false,
+    ...overrides,
   })
   return {
     dir,

@@ -10,7 +10,6 @@
  * Implements MATRIX.md §1, §2, §3, §7.6.
  */
 
-import { posix, win32 } from 'node:path'
 import { parse } from 'jsonc-parser'
 import { readTextFile } from '$/src/core/fs-atomic'
 import type { RuntimeContext, ConfigScope } from '$/src/core/context'
@@ -26,7 +25,7 @@ import type {
   Warning,
   AdapterContext,
 } from '$/src/adapters/types'
-import { applyServerEntries } from '$/src/adapters/shared'
+import { applyServerEntries, joinPath } from '$/src/adapters/shared'
 
 export const id: AgentId = 'zed'
 export const displayName = 'Zed'
@@ -42,38 +41,34 @@ export const capabilities: AdapterCapabilities = {
   rootKey: 'context_servers',
 }
 
-function pjoin(ctx: RuntimeContext, ...paths: string[]): string {
-  return ctx.platform === 'win32' ? win32.join(...paths) : posix.join(...paths)
-}
-
 export function getConfigPath(
   scope: ConfigScope,
   ctx: RuntimeContext,
 ): string | null {
   if (scope === 'project') {
-    return pjoin(ctx, ctx.cwd, '.zed', 'settings.json')
+    return joinPath(ctx, ctx.cwd, '.zed', 'settings.json')
   }
   let base: string
   let subdir: string
   if (ctx.platform === 'win32') {
-    base = pjoin(
+    base = joinPath(
       ctx,
-      ctx.env.APPDATA || pjoin(ctx, ctx.homeDir, 'AppData', 'Roaming'),
+      ctx.env.APPDATA || joinPath(ctx, ctx.homeDir, 'AppData', 'Roaming'),
     )
     subdir = 'Zed'
   } else if (ctx.platform === 'darwin') {
     // macOS uses ~/.config directly (does not honor XDG_CONFIG_HOME).
-    base = pjoin(ctx, ctx.homeDir, '.config')
+    base = joinPath(ctx, ctx.homeDir, '.config')
     subdir = 'zed'
   } else {
     // linux
-    base = pjoin(
+    base = joinPath(
       ctx,
-      ctx.env.XDG_CONFIG_HOME || pjoin(ctx, ctx.homeDir, '.config'),
+      ctx.env.XDG_CONFIG_HOME || joinPath(ctx, ctx.homeDir, '.config'),
     )
     subdir = 'zed'
   }
-  return pjoin(ctx, base, subdir, 'settings.json')
+  return joinPath(ctx, base, subdir, 'settings.json')
 }
 
 export async function detect(

@@ -9,7 +9,6 @@
  * Implements MATRIX.md §1, §2, §3, §7.3.
  */
 
-import { posix, win32 } from 'node:path'
 import { existsSync } from 'node:fs'
 import { parse } from 'jsonc-parser'
 import { readTextFile } from '$/src/core/fs-atomic'
@@ -31,7 +30,7 @@ import type {
   Warning,
   AdapterContext,
 } from '$/src/adapters/types'
-import { applyServerEntries } from '$/src/adapters/shared'
+import { applyServerEntries, joinPath } from '$/src/adapters/shared'
 
 export const id: AgentId = 'vscode'
 export const displayName = 'Visual Studio Code'
@@ -54,24 +53,20 @@ export const capabilities: AdapterCapabilities = {
  */
 export const VSCODE_CHANNELS = ['Code', 'Code - Insiders', 'VSCodium'] as const
 
-function pjoin(ctx: RuntimeContext, ...paths: string[]): string {
-  return ctx.platform === 'win32' ? win32.join(...paths) : posix.join(...paths)
-}
-
 function vscodeGlobalBase(ctx: RuntimeContext): string {
   if (ctx.platform === 'win32') {
-    return pjoin(
+    return joinPath(
       ctx,
-      ctx.env.APPDATA || pjoin(ctx, ctx.homeDir, 'AppData', 'Roaming'),
+      ctx.env.APPDATA || joinPath(ctx, ctx.homeDir, 'AppData', 'Roaming'),
     )
   }
   if (ctx.platform === 'darwin') {
-    return pjoin(ctx, ctx.homeDir, 'Library', 'Application Support')
+    return joinPath(ctx, ctx.homeDir, 'Library', 'Application Support')
   }
   // linux
-  return pjoin(
+  return joinPath(
     ctx,
-    ctx.env.XDG_CONFIG_HOME || pjoin(ctx, ctx.homeDir, '.config'),
+    ctx.env.XDG_CONFIG_HOME || joinPath(ctx, ctx.homeDir, '.config'),
   )
 }
 
@@ -80,17 +75,17 @@ export function getConfigPath(
   ctx: RuntimeContext,
 ): string | null {
   if (scope === 'project') {
-    return pjoin(ctx, ctx.cwd, '.vscode', 'mcp.json')
+    return joinPath(ctx, ctx.cwd, '.vscode', 'mcp.json')
   }
   const base = vscodeGlobalBase(ctx)
   let channel = 'Code'
   for (const candidate of VSCODE_CHANNELS) {
-    if (existsSync(pjoin(ctx, base, candidate, 'User'))) {
+    if (existsSync(joinPath(ctx, base, candidate, 'User'))) {
       channel = candidate
       break
     }
   }
-  return pjoin(ctx, base, channel, 'User', 'mcp.json')
+  return joinPath(ctx, base, channel, 'User', 'mcp.json')
 }
 
 export async function detect(
