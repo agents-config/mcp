@@ -31,7 +31,7 @@
 - **Repository Snapshot**: Commit `<SHA>`, branch `<branch>`, key versions `<node/go/java/etc.>`
 - **Code Intelligence Indexes** (per `codebase-indexing` skill):
   - **CodeGraph**: `<indexed @ <timestamp> | stale — synced @ <timestamp> | missing — rebuilt @ <timestamp>>` — DB: `.codegraph/codegraph.db` `<size>`
-  - **Repomix**: `<updated @ <timestamp> | stale — refreshed @ <timestamp> | missing — created @ <timestamp>>` — File: `repomix-output.md` `<size>`
+  - **Repomix**: `<updated @ <timestamp> | stale — refreshed @ <timestamp> | missing — created @ <timestamp>>` — File: `.codegraph/repomix-output.md` (or fallback/configured path) `<size>`
   - **Index Commit SHA**: `<SHA at index time>` (may differ from audit commit if changes during audit)
 - **Assumptions & Limitations**:
   - <What was NOT audited and why>

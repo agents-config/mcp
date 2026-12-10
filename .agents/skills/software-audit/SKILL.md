@@ -80,24 +80,24 @@ output to `workflow/audits/`.
 
 Leverage `codebase-indexing` as the **primary code intelligence layer**. Both
 indexes are **local, persistent working artifacts**: keep them on disk (never
-delete them during cleanup), but do not version them. CodeGraph manages its own
-`.codegraph/.gitignore`; the Repomix output should be gitignored. This avoids
-merge conflicts in distributed teams with different branches, IDEs, and agents.
+delete them during cleanup), but do not version them. Run CodeGraph first so
+Repomix writes into `.codegraph/repomix-output.md` (auto-ignored by
+`.codegraph/.gitignore`), avoiding merge conflicts across branches and IDEs.
 
 ### Pre-Audit Index Protocol (only when tools are pre-installed)
 
 Follow the **No-Install Guardrail** in `codebase-indexing`: **never install packages** (no `npm install` or auto-downloading via `npx`) and **never modify host/MCP configuration**. Only verify whether `codegraph` and `repomix` are already available in the user's environment (`command -v codegraph`, `command -v repomix`, or `./node_modules/.bin/<tool>`):
 
-1. **Check/initialize CodeGraph** *(only when supported source files exist AND `codegraph` is installed)*:
+1. **Check/initialize CodeGraph first** *(only when supported source files exist AND `codegraph` is installed)*:
    ```bash
    [ -d .codegraph ] && [ -s .codegraph/codegraph.db ] && codegraph sync || (codegraph init && codegraph index)
    ```
-2. **Update Repomix** *(only when `repomix` is installed)*:
+2. **Update Repomix second** *(only when `repomix` is installed — after CodeGraph; honor `repomix.config.json` if present, and advise gitignoring any path written outside `.codegraph/`)*:
    ```bash
-   repomix --style markdown -o repomix-output.md
+   [ -f .codegraph/.gitignore ] && repomix --style markdown -o .codegraph/repomix-output.md || repomix --style markdown -o repomix-output.md
    ```
 3. **If either tool is missing**: do **not** install or auto-download it. Inform the user which tool is missing, provide the step-by-step setup instructions from `codebase-indexing` so the user can install it themselves if desired, and proceed using the Fallback below.
-4. **Verify (when available)**: `codegraph explore "entry point main"` returns results; `repomix-output.md` reflects the current tree.
+4. **Verify (when available)**: `codegraph explore "entry point main"` returns results; `.codegraph/repomix-output.md` (or fallback/configured `.md`) reflects the current tree.
 5. **Document index state** in the report's Context & Scope: CodeGraph
    (`indexed | stale — synced | unavailable — not installed | N/A — no supported source`), Repomix
    (`updated | stale — refreshed | missing — created | unavailable — not installed`), and the commit SHA.
@@ -224,9 +224,9 @@ out of this file on purpose to preserve context.
 - **Constructive tone**: findings are improvement opportunities, not blame.
 - **Confidentiality**: apply disclosure discipline to security findings.
 - **Independence**: do not audit artifacts you authored; recuse or disclose.
-- **Indexes are local but persistent**: never delete `.codegraph/` or
-  `repomix-output.md`; keep them out of Git (CodeGraph's own `.gitignore` plus a
-  Repomix entry in the project's `.gitignore`).
+- **Indexes are local but persistent**: never delete `.codegraph/` or the
+  Repomix snapshot; keep them out of Git (prefer `.codegraph/repomix-output.md`
+  under `.codegraph/.gitignore`; advise gitignoring any path outside `.codegraph/`).
 
 ## When to Use
 
