@@ -120,7 +120,7 @@ describe('zed adapter identity', () => {
 })
 
 describe('zed compile', () => {
-  it('stdio server: nested command, ${VAR} unchanged', () => {
+  it('stdio server: flat command, ${VAR} unchanged', () => {
     const { entry, warnings } = compile({
       type: 'stdio',
       command: 'npx',
@@ -128,13 +128,53 @@ describe('zed compile', () => {
       env: { TOKEN: '${TOKEN}' },
     })
     expect(entry).toEqual({
-      command: {
-        path: 'npx',
-        args: ['-y', 'pkg'],
-        env: { TOKEN: '${TOKEN}' },
-      },
+      command: 'npx',
+      args: ['-y', 'pkg'],
+      env: { TOKEN: '${TOKEN}' },
     })
     expect(warnings).toEqual([])
+  })
+
+  it('stdio server: omits empty args and emits env when present', () => {
+    const { entry, warnings } = compile({
+      type: 'stdio',
+      command: 'npx',
+      args: [],
+      env: {},
+    })
+    expect(entry).toEqual({ command: 'npx', env: {} })
+    expect(warnings).toEqual([])
+  })
+
+  it('stdio server: key order is command, args, env', () => {
+    const { entry } = compile({
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y'],
+      env: { A: 'b' },
+    })
+    expect(Object.keys(entry as Record<string, unknown>)).toEqual([
+      'command',
+      'args',
+      'env',
+    ])
+  })
+
+  it('stdio server: cwd yields CWD_UNSUPPORTED and is not emitted', () => {
+    const { entry, warnings } = compile({
+      type: 'stdio',
+      command: 'npx',
+      args: [],
+      cwd: './dir',
+    })
+    expect(entry).toEqual({ command: 'npx' })
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: 'CWD_UNSUPPORTED',
+        agent: 'zed',
+        field: 'cwd',
+      }),
+    ])
   })
 
   it('streamable-http server', () => {
@@ -155,10 +195,10 @@ describe('zed compile', () => {
 })
 
 describe('zed extractServers', () => {
-  it('extracts stdio (command.path) and streamable-http (url)', () => {
+  it('extracts flat stdio (command string) and streamable-http (url)', () => {
     const raw = JSON.stringify({
       context_servers: {
-        gh: { command: { path: 'npx', args: ['-y', 'pkg'] } },
+        gh: { command: 'npx', args: ['-y', 'pkg'], env: { A: 'b' } },
         lin: { url: 'https://x/mcp' },
       },
     })
@@ -169,12 +209,124 @@ describe('zed extractServers', () => {
       { type: 'streamable-http' }
     >
     expect(isStdioServer(gh)).toBe(true)
-    expect(gh.command).toBe('npx')
+    expect(gh).toEqual({
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', 'pkg'],
+      env: { A: 'b' },
+    })
     expect(isHttpServer(lin)).toBe(true)
     expect(lin.type).toBe('streamable-http')
     expect(lin.url).toBe('https://x/mcp')
     expect(warnings).toHaveLength(1)
     expect(warnings[0]!.code).toBe('TRANSPORT_INFERRED')
+  })
+
+  it('extracts legacy nested stdio (command.path)', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        gh: {
+          command: { path: 'npx', args: ['-y', 'pkg'], env: { A: 'b' } },
+        },
+      },
+    })
+    const { servers, warnings } = extractServers(raw, 'project')
+    expect(servers.gh).toEqual({
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', 'pkg'],
+      env: { A: 'b' },
+    })
+    expect(warnings).toEqual([])
+  })
+
+  it('url wins over a flat command and emits AMBIGUOUS_ENTRY', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        mix: { url: 'https://x/mcp', command: 'npx', args: ['-y'] },
+      },
+    })
+    const { servers, warnings } = extractServers(raw, 'project')
+    expect(servers.mix).toEqual({
+      type: 'streamable-http',
+      url: 'https://x/mcp',
+    })
+    expect(warnings.map((w) => w.code).sort()).toEqual([
+      'AMBIGUOUS_ENTRY',
+      'TRANSPORT_INFERRED',
+    ])
+  })
+
+  it('url wins over a legacy nested command and emits AMBIGUOUS_ENTRY', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        mix: {
+          url: 'https://x/mcp',
+          command: { path: 'npx', args: ['-y'] },
+        },
+      },
+    })
+    const { servers, warnings } = extractServers(raw, 'project')
+    expect(servers.mix).toEqual({
+      type: 'streamable-http',
+      url: 'https://x/mcp',
+    })
+    expect(warnings.map((w) => w.code).sort()).toEqual([
+      'AMBIGUOUS_ENTRY',
+      'TRANSPORT_INFERRED',
+    ])
+  })
+
+  it('drops invalid entry with UNKNOWN_FIELD_DROPPED', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        bad: { command: { args: ['-y'] } },
+      },
+    })
+    const { servers, warnings } = extractServers(raw, 'project')
+    expect(servers.bad).toBeUndefined()
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: 'UNKNOWN_FIELD_DROPPED',
+        agent: 'zed',
+        server: 'bad',
+        field: 'command',
+      }),
+    ])
+  })
+
+  it('filters non-string args/env values', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        s: { command: 'npx', args: ['-y', 1, 'pkg'], env: { A: 'b', N: 2 } },
+      },
+    })
+    const { servers } = extractServers(raw, 'project')
+    expect(servers.s).toEqual({
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', 'pkg'],
+      env: { A: 'b' },
+    })
+  })
+
+  it('defaults args to [] and omits env when no string values', () => {
+    const raw = JSON.stringify({
+      context_servers: {
+        s: { command: 'npx', args: 'nope', env: { N: 1, B: false } },
+      },
+    })
+    const { servers } = extractServers(raw, 'project')
+    expect(servers.s).toEqual({ type: 'stdio', command: 'npx', args: [] })
+  })
+
+  it('drops empty command string with UNKNOWN_FIELD_DROPPED', () => {
+    const raw = JSON.stringify({
+      context_servers: { s: { command: '' } },
+    })
+    const { servers, warnings } = extractServers(raw, 'project')
+    expect(servers.s).toBeUndefined()
+    expect(warnings[0]!.code).toBe('UNKNOWN_FIELD_DROPPED')
   })
 })
 
@@ -191,7 +343,7 @@ describe('zed applyServers', () => {
     expect(managedNames).toEqual(['gh'])
     const parsed = JSON.parse(content)
     expect(parsed.context_servers.gh).toEqual({
-      command: { path: 'npx' },
+      command: 'npx',
     })
     expect(parsed.context_servers.old).toBeUndefined()
   })

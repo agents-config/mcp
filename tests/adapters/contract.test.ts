@@ -202,11 +202,9 @@ const FIXTURES: Record<AgentId, ServerFixture[]> = {
       name: 'github',
       server: stdioServer,
       entry: {
-        command: {
-          path: 'npx',
-          args: ['-y', '@modelcontextprotocol/server-github'],
-          env: { GITHUB_TOKEN: 'ghp_test_token' },
-        },
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-github'],
+        env: { GITHUB_TOKEN: 'ghp_test_token' },
       },
       roundTrip: {
         type: 'stdio',

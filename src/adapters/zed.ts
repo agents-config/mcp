@@ -4,7 +4,8 @@
  * Project: `.zed/settings.json`. Global: `~/.config/zed/settings.json`.
  * Root key: `context_servers`. Format: JSONC. Env syntax: `${VAR}` (posix),
  * native `:-default` NOT supported. Disabled servers omitted.
- * Nests stdio execution inside `command: { path, args, env }`.
+ * Emits stdio as the flat `command` string with sibling `args`/`env`. On
+ * import, also accepts the legacy nested `command: { path, args, env }`.
  *
  * Implements MATRIX.md §1, §2, §3, §7.6.
  */
@@ -14,7 +15,7 @@ import { parse } from 'jsonc-parser'
 import { readTextFile } from '$/src/core/fs-atomic'
 import type { RuntimeContext, ConfigScope } from '$/src/core/context'
 import type { CanonicalServer } from '$/src/core/schema'
-import { isStdioServer, isHttpServer } from '$/src/core/schema'
+import { isStdioServer } from '$/src/core/schema'
 import { translate } from '$/src/core/placeholder'
 import type {
   AgentId,
@@ -117,9 +118,9 @@ export function compile(server: CanonicalServer): {
         message: 'cwd cannot be represented natively for zed',
       })
     }
-    const commandEntry: Record<string, unknown> = { path: server.command }
+    const entry: Record<string, unknown> = { command: server.command }
     if (server.args && server.args.length > 0) {
-      commandEntry.args = server.args
+      entry.args = server.args
     }
     if (server.env) {
       const env: Record<string, string> = {}
@@ -131,9 +132,8 @@ export function compile(server: CanonicalServer): {
         env[key] = translated
         warnings.push(...fieldWarnings)
       }
-      commandEntry.env = env
+      entry.env = env
     }
-    const entry: Record<string, unknown> = { command: commandEntry }
     return { entry, warnings }
   }
 
@@ -194,14 +194,25 @@ export function extractServers(
     }
 
     const url = entry.url
-    const command = entry.command as Record<string, unknown> | undefined
+    const command = entry.command
 
     const hasUrl = typeof url === 'string' && url.length > 0
-    const commandPath =
-      command && typeof command.path === 'string' && command.path.length > 0
-        ? (command.path as string)
-        : undefined
-    const hasCommand = !!commandPath
+
+    // Flat format: `command` is a non-empty string with sibling `args`/`env`.
+    // Legacy format: `command` is an object with a non-empty `path` string.
+    const isFlatCommand = typeof command === 'string' && command.length > 0
+    let legacyCommand: Record<string, unknown> | undefined
+    if (
+      command !== null &&
+      typeof command === 'object' &&
+      !Array.isArray(command)
+    ) {
+      const cmd = command as Record<string, unknown>
+      if (typeof cmd.path === 'string' && cmd.path.length > 0) {
+        legacyCommand = cmd
+      }
+    }
+    const hasCommand = isFlatCommand || legacyCommand !== undefined
 
     if (hasCommand && hasUrl) {
       warnings.push({
@@ -245,29 +256,36 @@ export function extractServers(
       continue
     }
 
-    if (hasCommand && command) {
+    if (hasCommand) {
       const server: CanonicalServer = {
         type: 'stdio',
-        command: commandPath,
+        command: isFlatCommand
+          ? (command as string)
+          : (legacyCommand!.path as string),
         args: [],
       }
-      if (command.args && Array.isArray(command.args)) {
-        server.args = command.args.filter(
+      const argsSource = isFlatCommand ? entry.args : legacyCommand!.args
+      const envSource = isFlatCommand ? entry.env : legacyCommand!.env
+      if (Array.isArray(argsSource)) {
+        server.args = argsSource.filter(
           (a): a is string => typeof a === 'string',
         )
       }
       if (
-        command.env &&
-        typeof command.env === 'object' &&
-        !Array.isArray(command.env)
+        envSource &&
+        typeof envSource === 'object' &&
+        !Array.isArray(envSource)
       ) {
-        server.env = {}
+        const env: Record<string, string> = {}
         for (const [k, v] of Object.entries(
-          command.env as Record<string, unknown>,
+          envSource as Record<string, unknown>,
         )) {
           if (typeof v === 'string') {
-            server.env[k] = v
+            env[k] = v
           }
+        }
+        if (Object.keys(env).length > 0) {
+          server.env = env
         }
       }
       resultServers[name] = server
@@ -279,7 +297,7 @@ export function extractServers(
       agent: 'zed',
       server: name,
       field: 'command',
-      message: `No command.path or url for \`${name}\`; entry dropped`,
+      message: `No valid command or url for \`${name}\`; entry dropped`,
     })
   }
 

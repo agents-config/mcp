@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fresh-clone `sync` no longer fails with "pre-exists and is not managed by the CLI"; `add` still blocks undeclared unmanaged plugin names.
+- Zed adapter now emits local (`stdio`) servers as a `command` string with flat `args`/`env` under `context_servers`, matching the current Zed schema (`Incorrect type. Expected "string".` is gone). `import` accepts both the flat format and the legacy nested `command.path` shape for migration; previously managed nested entries are rewritten to the flat shape on the next `sync`, so `doctor` may report drift until then.
 
 ## [0.2.0] - 2026-11-25
 

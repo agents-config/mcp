@@ -599,7 +599,8 @@ false positives whenever the user reformats a file.
     order (the classic multi-edit footgun);
   - delete names in `previous` that are no longer produced;
   - never touch sibling keys.
-- `readEntry(parsed, path)` — tolerant nested lookup (`context_servers.x.command.path`).
+- `readEntry(parsed, path)` — tolerant nested lookup for arbitrary dotted paths
+  (`context_servers.x.env`); it does not imply any adapter's expected entry shape.
 - `makeWarnings(agent, code, message, meta)` — small factory.
 - All functions are pure with respect to the filesystem; file I/O stays in the
   command layer.

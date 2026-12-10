@@ -20,7 +20,7 @@ The AI coding ecosystem has already reached broad consensus on **where** shared 
 - **Cursor** expects `.cursor/mcp.json` with `"mcpServers"` and `${env:VAR}`
 - **VS Code** expects `.vscode/mcp.json` with `"servers"` and `${env:VAR}`
 - **OpenCode** expects `opencode.json` with `"mcp"`, `"command"` as an array, `"environment"`, and `{env:VAR}`
-- **Zed** expects `.zed/settings.json` with `"context_servers"` and nested `"command": { "path", "args" }`
+- **Zed** expects `.zed/settings.json` with `"context_servers"` and a `"command"` string plus flat `"args"`/`"env"`
 
 Every time you add an MCP server or rotate a token, you end up copy-pasting JSON across four different files, translating environment variable syntaxes by hand, and risking accidental secret leaks in Git.
 

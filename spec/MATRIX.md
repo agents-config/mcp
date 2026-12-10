@@ -59,7 +59,7 @@ and `..` segments are never persisted to the lock, for any scope.
 | `vscode` | `{ "type": "stdio", "command", "args", "env" }` | `{ "type": "streamable-http", "url", "headers" }` |
 | `opencode` | `{ "type": "local", "command": [command, ...args], "environment": env }` | `{ "type": "remote", "url", "headers" }` |
 | `windsurf` | `{ "command", "args", "env" }` | `{ "serverUrl": url, "headers" }` |
-| `zed` | `{ "command": { "path": command, "args", "env" } }` | `{ "url", "headers" }` |
+| `zed` | `{ "command": "<string>", "args"?, "env"? }` | `{ "url", "headers" }` |
 
 Rules:
 
@@ -99,7 +99,7 @@ rules:
 | `vscode` | `type === "stdio"` | `type === "streamable-http"` or `url` present | `${env:VAR}` → `${VAR}`; `inputs` ignored; any other transport with `url` → `streamable-http` + warning |
 | `opencode` | `type === "local"` | `type === "remote"` | `command[0]` → command, rest → args, `environment` → env, `{env:VAR}` → `${VAR}` |
 | `windsurf` | `command` present | `serverUrl` present | `serverUrl` → `url`, `${env:VAR}` → `${VAR}` |
-| `zed` | `command.path` present | `url` present | nested command unpacked; `source` ignored; `${VAR}` unchanged |
+| `zed` | `command` string present (current format), or `command.path` present (legacy import compatibility) | `url` present | flat or legacy nested command unpacked; `source` ignored; `${VAR}` unchanged |
 
 When an entry has both `command` and `url`, `url` wins with a
 `AMBIGUOUS_ENTRY` warning. Unknown native fields are dropped with
@@ -309,20 +309,20 @@ All compiled examples below are produced from this canonical `.agents/mcp.json`:
 ### 7.6 Zed (`zed`)
 
 - **Target file:** `.zed/settings.json` (project) / `~/.config/zed/settings.json` (global)
-- **Notes:** Nests `stdio` execution inside
-  `"command": { "path", "args", "env" }` under `"context_servers"`. Requires a
-  non-destructive JSONC merge so editor settings remain untouched.
+- **Notes:** Uses a `"command"` string with flat `"args"`/`"env"` under
+  `"context_servers"`. Requires a non-destructive JSONC merge so editor settings
+  remain untouched. `import` also accepts the legacy nested shape
+  (`"command": { "path", "args", "env" }`) for migration only; entries are
+  rewritten to the flat shape on the next `sync`.
 
 ```json
 {
   "context_servers": {
     "github": {
-      "command": {
-        "path": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-github"],
-        "env": {
-          "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
-        }
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
       }
     },
     "linear": {

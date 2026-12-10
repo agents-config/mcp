@@ -115,7 +115,7 @@ export function applyServerEntries(
 }
 
 /**
- * Tolerant nested lookup: `readEntry(parsed, ['context_servers', 'x', 'command', 'path'])`.
+ * Tolerant nested lookup: `readEntry(parsed, ['context_servers', 'x', 'env'])`.
  * Returns `undefined` when any segment is missing.
  */
 export function readEntry(parsed: unknown, path: readonly string[]): unknown {
