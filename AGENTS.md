@@ -17,7 +17,7 @@ Whenever the user instructs an agent to dispatch or coordinate **developers** (i
 
 ### 1.2 Workflow & Traceability
 
-- **Backlog & Demand:** [`workflow/BACKLOG.md`](./workflow/BACKLOG.md) is the source of truth for prioritization and acceptance criteria. Every status or column change must stay synchronized with the `agents-mcp` Trello board (when operating via the Trello MCP server).
+- **Backlog & Demand:** [`workflow/BACKLOG.md`](./workflow/BACKLOG.md) is the source of truth for prioritization and acceptance criteria. Every status or column change must stay synchronized with the `agents-mcp` Trello board (when operating via the Trello MCP server: `.agents/plugins/trello`).
 - **Spec-Driven Workflow:** Non-trivial changes follow `workflow/<slug>/` (`SPEC.md`, `PLAN.md`, `TASKS.md`) and the local skills in [`.agents/skills/`](./.agents/skills/).
 - **Immutable ADRs:** Significant architectural decisions must be recorded in [`docs/decisions/`](./docs/decisions/README.md) (`NNNN-<slug>.md`). Never edit the intent of an accepted ADR; create a new ADR to supersede it.
 - **Code Navigation:** This repository uses dual local indexing: CodeGraph (`.codegraph/`) and Repomix (`.codegraph/repomix-output.md`, configured via [`repomix.config.json`](./repomix.config.json) and auto-ignored by `.codegraph/.gitignore`). Prefer `codegraph_explore` / `codegraph explore` before broad manual searches. The [`index-update.sh`](./index-update.sh) script runs `codegraph sync` first and then runs `repomix`.
