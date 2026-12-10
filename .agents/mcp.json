@@ -16,6 +16,14 @@
         "-y",
         "@modelcontextprotocol/server-memory"
       ]
+    },
+    "linear": {
+      "type": "streamable-http",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "trello": {
+      "type": "streamable-http",
+      "url": "https://mcp.trello.com/v1"
     }
   }
 }

@@ -15,6 +15,14 @@
         "-y",
         "@modelcontextprotocol/server-memory"
       ]
+    },
+    "linear": {
+      "type": "remote",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "trello": {
+      "type": "remote",
+      "url": "https://mcp.trello.com/v1"
     }
   }
 }

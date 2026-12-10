@@ -1,0 +1,5 @@
+{
+  "name": "trello",
+  "version": "1.0.0",
+  "description": "MCP server plugin `trello` managed by agents-mcp"
+}
