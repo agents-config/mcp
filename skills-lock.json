@@ -64,22 +64,22 @@
       "sourceType": "github"
     },
     "product-owner": {
-      "commit": "ed82b4075632e7e20cbd87c83b52c1edc83cfb32",
-      "computedHash": "8fea8d9c43567aaea045e7a4fe42b060532d155f3415a5d94c2660108a5bb68d",
+      "commit": "3ecb509907892e25287dd396d2c025ce8de2f38b",
+      "computedHash": "9027ffb104ce55ee2afbd3f6dc7ef3ebf097fd28a8b1dc3c5866fe17f23acccc",
       "skillPath": "skills/product-owner/SKILL.md",
       "source": "alexbruno/dev-skills",
       "sourceType": "github"
     },
     "software-audit": {
-      "commit": "c92765f0ebff5eb9de0709d277718d3c578632da",
-      "computedHash": "31f5a123e097b5125132361b296d10a251bfa2c144d1dfb04963444476cad2df",
+      "commit": "3ecb509907892e25287dd396d2c025ce8de2f38b",
+      "computedHash": "5d3432bd332cbb56d416d4b299ed21883a7a2eb45d44854190eb10730dcee8ea",
       "skillPath": "skills/software-audit/SKILL.md",
       "source": "alexbruno/dev-skills",
       "sourceType": "github"
     },
     "spec-driven-workflow": {
-      "commit": "ed82b4075632e7e20cbd87c83b52c1edc83cfb32",
-      "computedHash": "5c1467e25511246803e1e2fa851240dfe8c7a6e2b2c606927453dc4dfb9cb6e2",
+      "commit": "3ecb509907892e25287dd396d2c025ce8de2f38b",
+      "computedHash": "b72810e5accc65fb20545a8755787dbd167eaaaafc862d135c1d25fbc86c3662",
       "skillPath": "skills/spec-driven-workflow/SKILL.md",
       "source": "alexbruno/dev-skills",
       "sourceType": "github"

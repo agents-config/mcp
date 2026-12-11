@@ -62,3 +62,14 @@ Store screenshots (including annotated captures), mockups, or supporting files i
 - [ ] Priority and class of service are explicit.
 - [ ] Product acceptance expectations are testable at a behavioral level.
 - [ ] Open product questions are resolved or explicitly flagged.
+
+---
+
+## Audit Finding Resolution
+
+> Live source of truth for audit finding status when this backlog is in use.
+> Audit reports stay immutable; see `software-audit/resources/reconciliation.md`.
+
+| Finding ID | Audit | Severity | Status | Evidence / Backlog Item | Owner | Updated |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `AUDIT-<YYYYMMDD>-<NNN>` | [report](./audits/AUDIT-<YYYYMMDD>-<scope-slug>.md) | High \| Medium \| Low | `Open` \| `In Progress` \| `Resolved` \| `WontFix` \| `Deferred` | <commit/PR/test link or `B<N>`> | <PO/Architect/Developer> | <YYYY-MM-DD> |

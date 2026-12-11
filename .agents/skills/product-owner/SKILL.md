@@ -75,6 +75,13 @@ Everything else is **read-only** for the PO: `SPEC.md`, `PLAN.md`, `TASKS.md`, `
   - **`Changes Requested`**: Record clear product-level gaps in `workflow/<change-slug>/VALIDATION.md` (without prescribing code) so the Architect can plan follow-up adjustments.
 - Log any newly discovered opportunities or deferred enhancements back into the `workflow/BACKLOG.md` backlog.
 
+### 4. Reconcile Audit Findings
+
+- Maintain the `## Audit Finding Resolution` ledger in `workflow/BACKLOG.md` as the live source of truth for audit finding status; PO owns ledger structure and `WontFix`/`Deferred` decisions, Architect records technical `Open → In Progress → Resolved` status with evidence; audit reports stay immutable.
+- Record `WontFix` (accepted risk) and `Deferred` decisions with a one-line rationale and a revisit trigger/date.
+- Promote actionable findings to Product Backlog rows when delivery work is needed, linking the Finding ID; require evidence before accepting `Resolved`.
+- Follow the canonical policy in `software-audit/resources/reconciliation.md`.
+
 ## Guardrails
 
 - **Never prescribe technical implementation**: Do not specify file paths, database schemas, frameworks, class designs, or code changes. Leave *how* to the Architect (`architect`) and Developer (`developer`).

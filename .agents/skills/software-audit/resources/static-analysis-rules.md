@@ -165,7 +165,8 @@ linter is configured in the project.
 - **Why It Matters**: <security/reliability/maintainability impact in this context>
 - **Recommendation**: <specific fix with corrected code example>
 - **References**: [Rule Doc](url), [CWE-XXX](url), [OWASP](url)
-- **Status**: Open
+- **Observed State**: Open
+- **Prior Finding**: AUDIT-<YYYYMMDD>-<NNN> *(required for `Recurring`/`Regression`)*
 ````
 
 ## Sampling Strategy for Large Codebases (> 500 files)

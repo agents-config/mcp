@@ -8,6 +8,11 @@
 > **Scope**: <Full Repo | Change: workflow/<slug> | Artifact: SPEC.md/PLAN.md/etc.>
 > **Workflow Phase**: <Backlog | Spec | Plan | Tasks | Implement | Review | Validation | Continuous>
 
+> **Immutability**: this file is a point-in-time snapshot. Never edit it after
+> creation. Live finding resolution is tracked in `workflow/BACKLOG.md`
+> (`## Audit Finding Resolution`) or lean-mode evidence, per
+> `./reconciliation.md`.
+
 ---
 
 ## Executive Summary
@@ -39,7 +44,25 @@
 
 ---
 
+## Prior Audit Reconciliation
+
+> Required when a prior audit of this scope exists. Select the prior report per
+> `./reconciliation.md`; never edit it.
+
+| Prior Finding | Prior Severity | Current State | Evidence | Current Finding |
+|---|---|---|---|---|
+| `AUDIT-<YYYYMMDD>-<NNN>` | <Severity> | `Resolved` \| `Still Open` \| `Regression` \| `Accepted Risk` \| `Deferred` \| `Not Re-observed` \| `Out of Scope` | <ledger/commit/test/re-observation> | <new Finding ID or —> |
+
+If no prior audit exists: `No prior audit of this scope — this report is the baseline.`
+
+---
+
 ## Findings by Dimension
+
+> **Observed State**: `Open` (first observation), `Recurring` (still present from
+> a prior audit), or `Regression` (previously resolved). Add
+> `- **Prior Finding**: AUDIT-<YYYYMMDD>-<NNN>` for the latter two. Never use
+> post-audit lifecycle statuses here — they live in the backlog ledger.
 
 ### 🔴 Critical Findings
 
@@ -54,7 +77,7 @@
 - **Impact**: <Business/technical consequence if unaddressed — quantify where possible>
 - **Recommendation**: <Specific, actionable remediation with code/config example>
 - **References**: [CWE-XXX](https://cwe.mitre.org/data/definitions/XXX.html), [OWASP Top 10 2021:AXXX](https://owasp.org/Top10/), ADR-<NNN>
-- **Status**: Open
+- **Observed State**: Open
 
 <!-- Repeat for each Critical finding -->
 
@@ -71,7 +94,7 @@
 - **Impact**: <Consequence>
 - **Recommendation**: <Remediation>
 - **References**: <Links>
-- **Status**: Open
+- **Observed State**: Open
 
 <!-- Repeat for each High finding -->
 
@@ -85,7 +108,7 @@
 - **Impact**: <Consequence>
 - **Recommendation**: <Remediation>
 - **References**: <Links>
-- **Status**: Open
+- **Observed State**: Open
 
 <!-- Repeat for each Medium finding -->
 
@@ -99,7 +122,7 @@
 - **Impact**: <Minor consequence>
 - **Recommendation**: <Quick fix or style improvement>
 - **References**: <Links>
-- **Status**: Open
+- **Observed State**: Open
 
 <!-- Repeat for each Low finding -->
 

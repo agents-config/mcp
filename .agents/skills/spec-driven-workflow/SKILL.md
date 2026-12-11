@@ -45,7 +45,7 @@ workflow/
     └── VALIDATION.md         # Optional: Architect-to-PO delivery handoff and value sign-off
 ```
 
-- **Audit reports (`workflow/audits/`)**: the `software-audit` skill writes one immutable report per audit run to `workflow/audits/AUDIT-<YYYYMMDD>-<scope-slug>.md` (e.g., `workflow/audits/AUDIT-20261127-full-repo.md`), where the filename is the same `Audit ID` recorded in the report header. Existing reports are never edited or deleted; `workflow/audits/` is a subdirectory, so `BACKLOG.md` remains the only process document at the `workflow/` root (alongside `workflow/.gitignore`).
+- **Audit reports (`workflow/audits/`)**: the `software-audit` skill writes one immutable report per audit run to `workflow/audits/AUDIT-<YYYYMMDD>-<scope-slug>.md` (e.g., `workflow/audits/AUDIT-20261127-full-repo.md`), where the filename is the same `Audit ID` recorded in the report header. Existing reports are never edited or deleted; `workflow/audits/` is a subdirectory, so `BACKLOG.md` remains the only process document at the `workflow/` root (alongside `workflow/.gitignore`). Findings record only `Observed State` at audit time; live resolution is the `## Audit Finding Resolution` ledger in `workflow/BACKLOG.md` (or lean-mode evidence) per `software-audit/resources/reconciliation.md`.
 - **Why `<change-slug>/` is mandatory**: Isolating every initiative in its own `workflow/<change-slug>/` directory allows multiple agents to work in parallel on different plans (as long as their code scopes do not conflict), and allows an Architect (`architect`) to specify and plan upcoming items in `workflow/<slug-b>/` while a Developer (`developer`) implements an already-approved plan in `workflow/<slug-a>/`.
 - **Never place `SPEC.md`, `PLAN.md`, `TASKS.md`, `REVIEW.md`, or `VALIDATION.md` directly in `workflow/` root.**
 
@@ -80,7 +80,8 @@ Create or update `BACKLOG.md` when a Product Owner (or stakeholder) wants to fra
 - **Rules**:
   - Maintain an ordered **Product Backlog** table for candidate evolutions, features, and bug reports (`Idea`, `Refining`, `Ready`, `In Downstream`, `Done`).
   - Complete the **Active Demand Brief** and **Definition of Ready (DoR)** before handing an item off to `SPEC.md`.
-  - Keep `BACKLOG.md` free of technical implementation details (file paths, schemas, or code).
+  - Keep the **Active Demand Brief** free of technical implementation details (file paths, schemas, or code).
+  - **Audit finding reconciliation**: when audits run, maintain the `## Audit Finding Resolution` ledger in `workflow/BACKLOG.md` (status, evidence links such as commit/PR/test links, owner) per `software-audit`; never edit prior audit reports.
 
 ### 1. `workflow/<change-slug>/SPEC.md` — Define the Change
 

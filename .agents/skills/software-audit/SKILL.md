@@ -134,6 +134,7 @@ analysis. Never fabricate index results.
 ### 1. Reconnaissance
 
 - Read `workflow/BACKLOG.md` (if present) and all `workflow/<slug>/` artifacts.
+- Read the most recent prior audit of the same scope and the `## Audit Finding Resolution` ledger (if present) for reconciliation (see `resources/reconciliation.md`).
 - Scan repo structure, manifests (`package.json`, `go.mod`, `Cargo.toml`,
   `pyproject.toml`, `pom.xml`), CI/CD, docs, and existing tooling.
 - Identify languages, frameworks, architecture style, conventions, and available
@@ -159,19 +160,19 @@ KISS/SOLID are contextual heuristics; grade a deviation by concrete harm (testab
 
 Every finding MUST include: `ID` (`AUDIT-<YYYYMMDD>-<NNN>`), `Location`,
 `Dimension`, `Severity`, `Title`, `Discovery Method`, `Evidence`, `Impact`,
-`Recommendation`, `References`, and `Status` (`Open | In Progress | Resolved |
-WontFix | Deferred`).
-
-The full report structure and per-severity examples live in
-**[`./resources/AUDIT.md`](./resources/AUDIT.md)** — use it as the single source
-of truth; do not inline a second copy.
+`Recommendation`, `References`, plus `Observed State` (`Open | Recurring |
+Regression`) and, when applicable, `Prior Finding` (`AUDIT-<YYYYMMDD>-<NNN>`).
+Reports are immutable: never record post-audit lifecycle status
+(`In Progress`, `Resolved`, `WontFix`, `Deferred`) in a report.
+Live resolution is tracked per [`./resources/reconciliation.md`](./resources/reconciliation.md);
+full report structure per [`./resources/AUDIT.md`](./resources/AUDIT.md).
 
 ### 5. Execution Flow
 
 1. Refresh/verify indexes (see *Code Intelligence*).
 2. Discover structurally with CodeGraph; scan cross-file patterns with Repomix.
 3. Read files **only for evidence** (query hits, modified files, security-critical paths).
-4. Correlate findings, assign severity with business context, and write the report from `resources/AUDIT.md`.
+4. Correlate findings, reconcile with the prior audit and ledger (see `resources/reconciliation.md`), assign severity with business context, and write the report from `resources/AUDIT.md`.
 
 ## Execution Protocols
 
@@ -196,12 +197,10 @@ The auditor **orchestrates** tools; it does not replace them.
 
 ## Static Analysis
 
-When auditing source code, apply the **Sonar/lint-style examination directives**
-in
+When auditing source code, apply the **Sonar/lint-style examination directives** in
 **[`./resources/static-analysis-rules.md`](./resources/static-analysis-rules.md)**:
 security (OWASP/CWE), code smells, reliability, performance, architecture/SOLID,
 testing quality, config/infrastructure, and KISS violations.
-
 Load that resource only for implementation or comprehensive audits — it is kept
 out of this file on purpose to preserve context.
 
@@ -213,6 +212,8 @@ out of this file on purpose to preserve context.
   or code files.
 - **Reference** audit findings from other artifacts (e.g., `REVIEW.md` can link
   `See [AUDIT-20260115-003](../audits/AUDIT-20260115-auth-refactor.md#audit-20260115-003)`).
+- **Always** include `## Prior Audit Reconciliation` when a prior audit of the
+  scope exists; never edit the prior report.
 
 ## Guardrails & Ethics
 
