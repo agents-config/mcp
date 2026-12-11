@@ -20,6 +20,7 @@ export const AGENT_ORDER = [
   'cursor',
   'vscode',
   'opencode',
+  'codex',
   'zed',
   'windsurf',
   'antigravity',

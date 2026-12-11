@@ -6,6 +6,7 @@ export const AgentIdSchema = z.enum([
   'cursor',
   'vscode',
   'opencode',
+  'codex',
   'windsurf',
   'zed',
   'antigravity',

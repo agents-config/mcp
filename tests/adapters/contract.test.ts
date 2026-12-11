@@ -11,6 +11,7 @@ import { createRuntimeContext } from '$/src/core/context'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parse as jsoncParse } from 'jsonc-parser'
+import { applyMcpServers } from '$/src/adapters/toml'
 import { createSandbox } from '$/tests/helpers/sandbox'
 
 const ctx = createRuntimeContext({
@@ -170,6 +171,62 @@ const FIXTURES: Record<AgentId, ServerFixture[]> = {
       },
     },
   ],
+  codex: [
+    {
+      name: 'github',
+      server: {
+        type: 'stdio',
+        command: 'npx',
+        args: ['-y', 'pkg'],
+        env: { GITHUB_TOKEN: '${GITHUB_TOKEN}' },
+      },
+      entry: {
+        command: 'npx',
+        args: ['-y', 'pkg'],
+        env_vars: ['GITHUB_TOKEN'],
+      },
+      roundTrip: {
+        type: 'stdio',
+        command: 'npx',
+        args: ['-y', 'pkg'],
+        env: { GITHUB_TOKEN: '${GITHUB_TOKEN}' },
+      },
+    },
+    {
+      name: 'linear-http-header',
+      server: {
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+        headers: { 'X-API-Key': '${API_KEY}' },
+      },
+      entry: {
+        url: 'https://example.com/mcp',
+        env_http_headers: { 'X-API-Key': 'API_KEY' },
+      },
+      roundTrip: {
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+        headers: { 'X-API-Key': '${API_KEY}' },
+      },
+    },
+    {
+      name: 'linear-http-bearer',
+      server: {
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+        headers: { Authorization: 'Bearer ${TOKEN}' },
+      },
+      entry: {
+        url: 'https://example.com/mcp',
+        bearer_token_env_var: 'TOKEN',
+      },
+      roundTrip: {
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+        headers: { Authorization: 'Bearer ${TOKEN}' },
+      },
+    },
+  ],
   windsurf: [
     {
       name: 'github',
@@ -278,14 +335,15 @@ function roundTripScope(adapter: {
   return adapter.capabilities.scopes.includes('project') ? 'project' : 'global'
 }
 
-describe('adapter contract: capabilities invariants (all 7 adapters)', () => {
-  it('registry exposes exactly the seven agents', () => {
-    expect(adapters).toHaveLength(7)
+describe('adapter contract: capabilities invariants (all 8 adapters)', () => {
+  it('registry exposes exactly the eight agents', () => {
+    expect(adapters).toHaveLength(8)
     expect(adapters.map((a) => a.id)).toEqual([
       'claude-code',
       'cursor',
       'vscode',
       'opencode',
+      'codex',
       'zed',
       'windsurf',
       'antigravity',
@@ -295,8 +353,10 @@ describe('adapter contract: capabilities invariants (all 7 adapters)', () => {
   it.each(adapters)('capabilities for $id', (adapter) => {
     const caps = adapter.capabilities
     expect(Array.isArray(caps.scopes) && caps.scopes.length > 0).toBe(true)
-    expect(['json', 'jsonc']).toContain(caps.format)
-    expect(['posix', 'env-colon', 'brace-env']).toContain(caps.envSyntax)
+    expect(['json', 'jsonc', 'toml']).toContain(caps.format)
+    expect(['posix', 'env-colon', 'brace-env', 'env-vars']).toContain(
+      caps.envSyntax,
+    )
     expect(typeof caps.nativeDefault).toBe('boolean')
     expect(typeof caps.nativeDisabled).toBe('boolean')
     expect(typeof caps.cwd).toBe('boolean')
@@ -324,7 +384,24 @@ describe('adapter contract: compile + extractServers round-trip', () => {
         (fixture.compileWarnings ?? []).map((w) => expect.objectContaining(w)),
       )
 
-      const raw = JSON.stringify({ [rootKey]: { [fixture.name]: entry } })
+      const raw: string =
+        adapter.capabilities.format === 'toml'
+          ? applyMcpServers(
+              '',
+              [
+                {
+                  name: fixture.name,
+                  values: entry as Record<
+                    string,
+                    | string
+                    | readonly string[]
+                    | Readonly<Record<string, string>>
+                  >,
+                },
+              ],
+              new Set(),
+            )
+          : JSON.stringify({ [rootKey]: { [fixture.name]: entry } })
       const { servers, warnings: extractWarnings } = adapter.extractServers(
         raw,
         scope,
@@ -371,35 +448,37 @@ describe('adapter contract: applyServers idempotence', () => {
 })
 
 describe('adapter contract: JSONC comment / manual-entry preservation', () => {
-  it.each(adapters.filter((a) => a.capabilities.layout === 'single-file'))(
-    'preserves comments and manual entries for $id',
-    (adapter) => {
-      const scope = roundTripScope(adapter)
-      const existing = `{\n  // manual entry maintained by the user\n  "manualEntry": { "type": "stdio", "command": "manual-cmd" }\n}\n`
+  it.each(
+    adapters.filter(
+      (a) =>
+        a.capabilities.layout === 'single-file' &&
+        a.capabilities.format !== 'toml',
+    ),
+  )('preserves comments and manual entries for $id', (adapter) => {
+    const scope = roundTripScope(adapter)
+    const existing = `{\n  // manual entry maintained by the user\n  "manualEntry": { "type": "stdio", "command": "manual-cmd" }\n}\n`
 
-      const { content, managedNames } = adapter.applyServers(
-        existing,
-        { github: stdioServer },
-        { ...ctx, scope, previousManagedNames: new Set<string>() },
-      )
+    const { content, managedNames } = adapter.applyServers(
+      existing,
+      { github: stdioServer },
+      { ...ctx, scope, previousManagedNames: new Set<string>() },
+    )
 
-      expect(content).toContain('// manual entry maintained by the user')
-      expect(content).toContain('"manualEntry"')
+    expect(content).toContain('// manual entry maintained by the user')
+    expect(content).toContain('"manualEntry"')
 
-      const errors: Array<{ error: number; offset: number; length: number }> =
-        []
-      const parsed = jsoncParse(content, errors)
-      expect(errors).toEqual([])
-      expect((parsed as Record<string, unknown>).manualEntry).toEqual({
-        type: 'stdio',
-        command: 'manual-cmd',
-      })
-      expect(
-        (parsed as Record<string, unknown>)[adapter.capabilities.rootKey!],
-      ).toHaveProperty('github')
-      expect(managedNames).toEqual(['github'])
-    },
-  )
+    const errors: Array<{ error: number; offset: number; length: number }> = []
+    const parsed = jsoncParse(content, errors)
+    expect(errors).toEqual([])
+    expect((parsed as Record<string, unknown>).manualEntry).toEqual({
+      type: 'stdio',
+      command: 'manual-cmd',
+    })
+    expect(
+      (parsed as Record<string, unknown>)[adapter.capabilities.rootKey!],
+    ).toHaveProperty('github')
+    expect(managedNames).toEqual(['github'])
+  })
 })
 
 describe('adapter contract: RuntimeContext OS-path purity', () => {
