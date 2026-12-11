@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">Agents Config Logo — Unified Hexagonal Hub + A Core</title>
+  <desc id="desc">Minimalist full-bleed dark obsidian avatar featuring an open modular hexagonal hub with three satellite nodes connected by a single unified emerald-to-cyan ring and spoke circuit framing a balanced geometric A and emerald dot.</desc>
+  <defs>
+    <radialGradient id="bg-glow-5" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#162231"/>
+      <stop offset="60%" stop-color="#0E131B"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </radialGradient>
+    <radialGradient id="core-glow-5" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emerald-dot-5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <!-- Single shared radial gradient so ring and spokes weld seamlessly with zero seam -->
+    <radialGradient id="unified-circuit-5" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="154">
+      <stop offset="56%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed square background (ideal for GitHub / social avatar masks) -->
+  <rect width="512" height="512" fill="url(#bg-glow-5)"/>
+
+  <!-- Central ambient glow -->
+  <circle cx="256" cy="256" r="126" fill="url(#core-glow-5)"/>
+
+  <!-- Subtle dark inner backdrop behind the A -->
+  <circle cx="256" cy="256" r="90" fill="#0B1018" fill-opacity="0.55"/>
+
+  <!-- Outer open modular hexagon (R = 176, 3 symmetric arcs, stroke-width 15) -->
+  <g fill="none" stroke="#E2E8F0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.92">
+    <!-- Top-right arc -->
+    <path d="M 290 100 L 408 168 L 408 305"/>
+    <!-- Bottom arc -->
+    <path d="M 374 364 L 256 432 L 138 364"/>
+    <!-- Top-left arc -->
+    <path d="M 104 305 L 104 168 L 222 100"/>
+  </g>
+
+  <!-- Unified central ring + 3 radial spokes (one continuous welded structure, stroke-width 10.5) -->
+  <g fill="none" stroke="url(#unified-circuit-5)" stroke-width="10.5" stroke-linecap="round">
+    <circle cx="256" cy="256" r="90"/>
+    <line x1="256" y1="166" x2="256" y2="110"/>
+    <line x1="178.1" y1="301" x2="129.6" y2="329"/>
+    <line x1="333.9" y1="301" x2="382.4" y2="329"/>
+  </g>
+
+  <!-- Outer satellite nodes (MCP, Skills, Plugins / Agents) -->
+  <circle cx="256" cy="80" r="16" fill="#F8FAFC"/>
+  <circle cx="104" cy="344" r="16" fill="#F8FAFC"/>
+  <circle cx="408" cy="344" r="16" fill="#F8FAFC"/>
+
+  <!-- Geometric "A" chevron (matching outer hexagon 15px stroke weight, optically centered with generous breathing room) -->
+  <path
+    d="M 219 290 L 256 204 L 293 290"
+    fill="none"
+    stroke="#F8FAFC"
+    stroke-width="15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Balanced emerald "." focal dot inside the A -->
+  <circle cx="256" cy="281" r="13.5" fill="url(#emerald-dot-5)"/>
+</svg>
