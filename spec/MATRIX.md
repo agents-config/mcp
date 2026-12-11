@@ -20,6 +20,7 @@ Every rule below is normative for `agents-mcp` adapters and is covered by
 | **`windsurf`** | global only | — | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` | JSON | `${env:VAR}` | No | No | No |
 | **`zed`** | project, global | `.zed/settings.json` | `~/.config/zed/settings.json` | `context_servers` | JSONC | `${VAR}` | No | No | No |
 | **`antigravity`** | project, global | `.agents/plugins/<name>/` (per-plugin) | `.agents/plugins/<name>/` (per-plugin) | `mcpServers` | JSON | `${VAR}` | No | No | No |
+| **`codex`** | project, global | `.codex/config.toml` | `$CODEX_HOME/config.toml` or `~/.codex/config.toml` | `mcp_servers` | TOML | env-vars (`${VAR}` names only, not interpolated) | No | No | **Yes** |
 
 > **Transport inference:** native entries that expose only a URL, or whose
 > native format does not distinguish transports, are imported as `"streamable-http"`
@@ -35,6 +36,7 @@ Every rule below is normative for `agents-mcp` adapters and is covered by
 | `opencode` | `${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json` | `~/.config/opencode/opencode.json` | `%APPDATA%\opencode\opencode.json` |
 | `windsurf` | `~/.codeium/windsurf/mcp_config.json` | `~/.codeium/windsurf/mcp_config.json` | `%USERPROFILE%\.codeium\windsurf\mcp_config.json` |
 | `zed` | `${XDG_CONFIG_HOME:-~/.config}/zed/settings.json` | `~/.config/zed/settings.json` | `%APPDATA%\Zed\settings.json` |
+| `codex` | `$CODEX_HOME/config.toml` or `~/.codex/config.toml` | `$CODEX_HOME/config.toml` or `~/.codex/config.toml` | `%CODEX_HOME%\config.toml` or `%USERPROFILE%\.codex\config.toml` |
 
 `vscode` MUST probe, in order, the stable channel (`Code`), Insiders
 (`Code - Insiders`), and VSCodium (`VSCodium`), and use the first profile
@@ -60,6 +62,7 @@ and `..` segments are never persisted to the lock, for any scope.
 | `opencode` | `{ "type": "local", "command": [command, ...args], "environment": env }` | `{ "type": "remote", "url", "headers" }` |
 | `windsurf` | `{ "command", "args", "env" }` | `{ "serverUrl": url, "headers" }` |
 | `zed` | `{ "command": "<string>", "args"?, "env"? }` | `{ "url", "headers" }` |
+| `codex` | `[mcp_servers.<name>] { command, args?, cwd?, env?, env_vars? }` | `[mcp_servers.<name>] { url, bearer_token_env_var?, http_headers?, env_http_headers? }` |
 
 Rules:
 
@@ -76,10 +79,10 @@ Rules:
 Interpolation MUST be translated in **all** string-bearing fields: `env` values,
 `headers` values, `args` items, and `url`.
 
-| Canonical | `claude-code` | `cursor` | `vscode` | `opencode` | `windsurf` | `zed` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `${VAR}` | `${VAR}` | `${env:VAR}` | `${env:VAR}` | `{env:VAR}` | `${env:VAR}` | `${VAR}` |
-| `${VAR:-fallback}` | `${VAR:-fallback}` | `${env:VAR}` + warning | `${env:VAR}` + warning | `{env:VAR}` + warning | `${env:VAR}` + warning | `${VAR}` + warning |
+| Canonical | `claude-code` | `cursor` | `vscode` | `opencode` | `windsurf` | `zed` | `codex` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `${VAR}` | `${VAR}` | `${env:VAR}` | `${env:VAR}` | `{env:VAR}` | `${env:VAR}` | `${VAR}` | name in `env_vars` / `env_http_headers` / `bearer_token_env_var` (not interpolated) |
+| `${VAR:-fallback}` | `${VAR:-fallback}` | `${env:VAR}` + warning | `${env:VAR}` + warning | `{env:VAR}` + warning | `${env:VAR}` + warning | `${VAR}` + warning | name only + `DEFAULT_DROPPED` |
 
 Unknown placeholder syntax inside a native value (for example an unexpected
 `${env:...}` produced by another tool) MUST be preserved verbatim and reported as
@@ -100,6 +103,7 @@ rules:
 | `opencode` | `type === "local"` | `type === "remote"` | `command[0]` → command, rest → args, `environment` → env, `{env:VAR}` → `${VAR}` |
 | `windsurf` | `command` present | `serverUrl` present | `serverUrl` → `url`, `${env:VAR}` → `${VAR}` |
 | `zed` | `command` string present (current format), or `command.path` present (legacy import compatibility) | `url` present | flat or legacy nested command unpacked; `source` ignored; `${VAR}` unchanged |
+| `codex` | `command` present | `url` present | `command` → stdio; `url` → streamable-http; `env_vars` → `env[K] = "${K}"`; `env_http_headers` → `headers[H] = "${VAR}"`; `bearer_token_env_var` → `headers.Authorization = "Bearer ${TOKEN}"` (if absent); `env` static → `env`; `source = "remote"` ignored + warning |
 
 When an entry has both `command` and `url`, `url` wins with a
 `AMBIGUOUS_ENTRY` warning. Unknown native fields are dropped with
@@ -114,10 +118,12 @@ servers have no such fields.
 
 | Code | Agent(s) | Meaning |
 | :--- | :--- | :--- |
-| `DEFAULT_DROPPED` | cursor, vscode, opencode, windsurf, zed | `:-fallback` has no native equivalent and was discarded. |
+| `DEFAULT_DROPPED` | cursor, vscode, opencode, windsurf, zed, codex | `:-fallback` has no native equivalent and was discarded. |
 | `CWD_UNSUPPORTED` | all (v0.1.0) | `cwd` cannot be represented natively. |
 | `SCOPE_UNSUPPORTED` | windsurf (project) | Agent only supports global scope; operation skipped. |
 | `TRANSPORT_INFERRED` | vscode, cursor, windsurf, zed | An entry without a canonical transport (for example, URL-only) was imported as `streamable-http`. |
+| `TRANSPORT_UNSUPPORTED` | codex | `type: "sse"` has no native Codex equivalent; the server is skipped with a warning and sync continues. |
+| `PLACEHOLDER_UNSUPPORTED` | codex | A placeholder in `command`/`args`/`url` is preserved verbatim; in `env`/`headers` without a 1:1 mapping it is omitted. |
 | `UNKNOWN_FIELD_DROPPED` | all | A native field had no canonical equivalent. |
 | `AMBIGUOUS_ENTRY` | all | Both `command` and `url` were present. |
 | `UNKNOWN_PLACEHOLDER` | all | A placeholder did not match the supported grammar. |
@@ -333,4 +339,27 @@ All compiled examples below are produced from this canonical `.agents/mcp.json`:
     }
   }
 }
+```
+
+### 7.7 OpenAI Codex (`codex`)
+
+- **Target file:** `.codex/config.toml` (project) / `$CODEX_HOME/config.toml` or `~/.codex/config.toml` (global).
+- **Format:** TOML, root key `mcp_servers`. Written non-destructively: comments, manual servers, unrelated sections, and Codex-native keys (`enabled`, `tools.*`, timeouts, OAuth) are preserved; only derived `[mcp_servers.*]` statements are touched.
+- **Env syntax:** `${VAR}` is not interpolated. Variable names are passed via `env_vars`, `env_http_headers`, and `bearer_token_env_var`.
+- **`sse`:** not supported; skipped with `TRANSPORT_UNSUPPORTED`, sync continues.
+
+```toml
+# agents-mcp managed section (comments and unrelated keys are preserved)
+[mcp_servers."github"]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-github"]
+env_vars = ["GITHUB_TOKEN"]
+
+[mcp_servers."linear"]
+url = "https://mcp.linear.app/mcp"
+bearer_token_env_var = "LINEAR_API_KEY"
+env_http_headers = { "X-App" = "APP_ID" }
+
+# unrelated Codex settings are left untouched
+enabled_tools = ["file_search", "code_exec"]
 ```

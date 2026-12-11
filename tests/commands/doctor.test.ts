@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { doctorCommand, runDoctor } from '$/src/commands/doctor.command'
+import {
+  doctorCommand,
+  runDoctor,
+  type DoctorResult,
+} from '$/src/commands/doctor.command'
 import { runSync } from '$/src/commands/sync'
-import { createRuntimeContext } from '$/src/core/context'
+import { createRuntimeContext, type RuntimeContext } from '$/src/core/context'
 import { createSandbox } from '$/tests/helpers/sandbox'
 import { persistCanonicalConfig } from '$/src/commands/util'
 import { writeFileAtomic } from '$/src/core/fs-atomic'
@@ -734,6 +738,209 @@ describe('doctor parse errors (MCP-10)', () => {
       warnSpy.mockRestore()
       errorSpy.mockRestore()
       exitSpy.mockRestore()
+      cleanup()
+    }
+  })
+})
+
+describe('doctor codex (TOML, MCP-16)', () => {
+  const seedCanonical = (ctx: RuntimeContext) =>
+    writeFileAtomic(
+      join(ctx.cwd, '.agents', 'mcp.json'),
+      JSON.stringify({
+        $schema: DEFAULT_SCHEMA_URL,
+        mcpServers: {
+          test: { type: 'stdio', command: 'npx', args: ['-y', 'pkg'] },
+        },
+      }),
+    )
+
+  const syncCodex = (ctx: RuntimeContext) =>
+    runSync({
+      scope: 'project',
+      ctx,
+      flag: ['codex'],
+      dryRun: false,
+      yes: true,
+    } as unknown as Parameters<typeof runSync>[0])
+
+  const codexDrift = (results: DoctorResult[]) =>
+    results.filter((r) => r.code === 'DRIFT' && r.agent === 'codex')
+
+  it('malformed TOML: exactly one PARSE for codex, zero DRIFT, exit 1; other targets still diagnosed', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      seedCanonical(ctx)
+      await runSync({
+        scope: 'project',
+        ctx,
+        flag: ['codex', 'cursor'],
+        dryRun: false,
+        yes: true,
+      } as Parameters<typeof runSync>[0])
+
+      const codexPath = join(ctx.cwd, '.codex', 'config.toml')
+      writeFileSync(codexPath, '[mcp_servers.test]\ncommand = "\n') // unterminated string -> malformed TOML
+
+      rmSync(join(ctx.cwd, '.cursor', 'mcp.json'), { force: true })
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex', 'cursor'],
+        dryRun: false,
+        strict: false,
+      })
+      const parse = result.results.filter(
+        (r) => r.code === 'PARSE' && r.agent === 'codex',
+      )
+      expect(parse).toHaveLength(1)
+      expect(parse[0]!.severity).toBe('error')
+      expect(parse[0]!.message).toContain('codex')
+      expect(parse[0]!.message).toContain(
+        'Fix the syntax errors before running `agents-mcp sync`.',
+      )
+      expect(codexDrift(result.results)).toHaveLength(0)
+      // cursor is still diagnosed despite codex' parse failure.
+      const cursorDrift = result.results.filter(
+        (r) => r.code === 'DRIFT' && r.agent === 'cursor',
+      )
+      expect(cursorDrift.length).toBeGreaterThan(0)
+      expect(result.errors).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('valid TOML with extra native keys: no derived-key drift', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      seedCanonical(ctx)
+      await syncCodex(ctx)
+      const codexPath = join(ctx.cwd, '.codex', 'config.toml')
+      const existing = readFileSync(codexPath, 'utf8')
+      writeFileSync(
+        codexPath,
+        `${existing}\nenabled = true\nstartup_timeout_sec = 5\n\n[mcp_servers.test.tools.t]\ncommand = "echo"\n`,
+      )
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        strict: false,
+      })
+      expect(codexDrift(result.results)).toHaveLength(0)
+      expect(result.errors).toBe(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('derived key changed on disk: DRIFT warning for codex', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      seedCanonical(ctx)
+      await syncCodex(ctx)
+      const codexPath = join(ctx.cwd, '.codex', 'config.toml')
+      let content = readFileSync(codexPath, 'utf8')
+      content = content.replace('command = "npx"', 'command = "node"')
+      writeFileSync(codexPath, content)
+
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        strict: false,
+      })
+      const drift = codexDrift(result.results).filter(
+        (r) => r.server === 'test',
+      )
+      expect(drift.length).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('canonical sse server: no DRIFT and no PARSE for codex', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      writeFileAtomic(
+        join(ctx.cwd, '.agents', 'mcp.json'),
+        JSON.stringify({
+          $schema: DEFAULT_SCHEMA_URL,
+          mcpServers: { sse: { type: 'sse', url: 'https://example.com/sse' } },
+        }),
+      )
+      await syncCodex(ctx)
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        strict: false,
+      })
+      expect(
+        result.results.filter((r) => r.code === 'PARSE' && r.agent === 'codex'),
+      ).toHaveLength(0)
+      expect(codexDrift(result.results)).toHaveLength(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('empty TOML file: DRIFT missing, not PARSE', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      seedCanonical(ctx)
+      await syncCodex(ctx)
+      const codexPath = join(ctx.cwd, '.codex', 'config.toml')
+      writeFileSync(codexPath, '   \n\t  ')
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        strict: false,
+      })
+      expect(
+        result.results.filter((r) => r.code === 'PARSE' && r.agent === 'codex'),
+      ).toHaveLength(0)
+      expect(
+        codexDrift(result.results).filter((r) => r.server === 'test').length,
+      ).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('manual server on disk not in canonical: orphan warning (regression)', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      seedCanonical(ctx)
+      await syncCodex(ctx)
+      const codexPath = join(ctx.cwd, '.codex', 'config.toml')
+      const existing = readFileSync(codexPath, 'utf8')
+      writeFileSync(
+        codexPath,
+        `${existing}\n[mcp_servers.manual]\ncommand = "echo"\n`,
+      )
+      const result = await runDoctor({
+        scope: 'project',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        strict: false,
+      })
+      const orphan = result.results.filter(
+        (r) =>
+          r.code === 'DRIFT' &&
+          r.agent === 'codex' &&
+          r.message.includes('manual'),
+      )
+      expect(orphan.length).toBeGreaterThan(0)
+    } finally {
       cleanup()
     }
   })

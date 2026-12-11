@@ -6,7 +6,9 @@
  *   2. Env — every placeholder in env/headers/args/url; missing required var = error
  *   3. Runtime — stdio binaries resolved in PATH (respecting PATHEXT on Windows);
  *      absolute paths must exist and be executable
- *   4. Drift — adapter.compile(server) vs parsed on-disk entry (deep equality)
+ *   4. Drift — adapter.compile(server) vs parsed on-disk entry (deep equality
+ *      for json/jsonc; derived-key subset for toml, so Codex-native keys like
+ *      `enabled`, `tools.*`, timeouts and `oauth` never trigger drift)
  *   5. State — corrupt/unreadable state; targets pointing at unsupported scopes
  *   6. Hygiene — `.env` tracked by Git; literal/plaintext secret findings
  *
@@ -33,6 +35,7 @@ import { parsePlaceholders, SECRET_KEY_RE } from '$/src/core/placeholder'
 import { readDotenv, resolveVar } from '$/src/core/env'
 import { readTextFile } from '$/src/core/fs-atomic'
 import { isGitTracked } from '$/src/core/gitignore'
+import { parseToml } from '$/src/adapters/toml'
 import { MANAGED_PLUGIN_FILES } from '$/src/core/plugins'
 import type { ConfigScope, RuntimeContext } from '$/src/core/context'
 import type { CanonicalServer } from '$/src/core/schema'
@@ -187,7 +190,10 @@ export async function runDoctor(
     // skip this agent so no false DRIFT is emitted (MCP-10).
     let nativeRoot: Record<string, unknown> | null = null
     if (existing !== null) {
-      const parsedDoc = parseNativeDocument(existing)
+      const parsedDoc = parseNativeDocument(
+        existing,
+        adapter.capabilities.format,
+      )
       if (!parsedDoc.ok) {
         results.push({
           code: 'PARSE',
@@ -222,6 +228,9 @@ export async function runDoctor(
 
     for (const [name, server] of Object.entries(servers)) {
       const { entry } = adapter.compile(server)
+      // `compile` yields no native entry (e.g. codex `sse`): nothing on disk to
+      // compare, so no DRIFT — not even "missing" (SPEC §4 R4).
+      if (entry === null) continue
       if (existing === null) {
         results.push({
           code: 'DRIFT',
@@ -243,7 +252,14 @@ export async function runDoctor(
         })
         continue
       }
-      if (!deepEqual(normalizeEntry(entry), normalizeEntry(parsed))) {
+      const drifted =
+        adapter.capabilities.format === 'toml'
+          ? // TOML drift compares only the derived keys the compiler owns
+            // (DERIVED_KEYS); Codex-native keys (`enabled`, `tools.*`,
+            // timeouts, `oauth`, ...) never trigger drift.
+            !deepEqualSubset(entry as Record<string, unknown>, parsed)
+          : !deepEqual(normalizeEntry(entry), normalizeEntry(parsed))
+      if (drifted) {
         results.push({
           code: 'DRIFT',
           severity: 'warning',
@@ -298,7 +314,8 @@ export async function runDoctor(
       if (!existsSync(path)) continue
       const content = readTextFile(path)
       if (content === null) continue
-      if (parseNativeDocument(content).ok) continue
+      // Managed plugin files are always JSONC.
+      if (parseNativeDocument(content, 'json').ok) continue
       results.push({
         code: 'PARSE',
         severity: 'error',
@@ -469,8 +486,25 @@ function placeholderFields(
 
 type NativeParseResult = { ok: true; value: unknown } | { ok: false }
 
-/** Parse a native config document; empty/whitespace is malformed. */
-function parseNativeDocument(content: string): NativeParseResult {
+/**
+ * Parse a native config document, aware of `capabilities.format`.
+ *
+ * - `json`/`jsonc`: empty/whitespace is malformed (MCP-10 behavior).
+ * - `toml`: empty/whitespace is a valid empty document (`{}`); absence of
+ *   servers is drift, not a parse error (SPEC §4 D5/R7).
+ */
+function parseNativeDocument(
+  content: string,
+  format: 'json' | 'jsonc' | 'toml',
+): NativeParseResult {
+  if (format === 'toml') {
+    if (content.trim() === '') return { ok: true, value: {} }
+    try {
+      return { ok: true, value: parseToml(content) }
+    } catch {
+      return { ok: false }
+    }
+  }
   if (content.trim() === '') return { ok: false }
   try {
     const errors: { error: number; offset: number; length: number }[] = []
@@ -480,6 +514,21 @@ function parseNativeDocument(content: string): NativeParseResult {
   } catch {
     return { ok: false }
   }
+}
+
+/**
+ * Subset drift comparison for TOML: every derived key in `expected` (the
+ * compiled entry, i.e. DERIVED_KEYS only) must deep-equal `actual[key]`.
+ * Extra on-disk keys never trigger drift; missing/changed derived keys do.
+ */
+function deepEqualSubset(
+  expected: Record<string, unknown>,
+  actual: Record<string, unknown>,
+): boolean {
+  for (const [key, value] of Object.entries(expected)) {
+    if (!deepEqual(value, actual[key])) return false
+  }
+  return true
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

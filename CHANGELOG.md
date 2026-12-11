@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- OpenAI Codex (`codex`) agent adapter (MCP-16): project `.codex/config.toml` and global `$CODEX_HOME/config.toml`/`~/.codex/config.toml`, `[mcp_servers.*]` TOML written non-destructively (comments, manual servers, and Codex-native keys such as `enabled`/`tools.*`/timeouts preserved), `env_vars`/`env_http_headers`/`bearer_token_env_var` mapping with no `${VAR}` interpolation, `sse` skipped with a `TRANSPORT_UNSUPPORTED` warning, reverse import, format-aware `doctor` (TOML subset drift, `sse` never drifts), and `$CODEX_HOME` portable lock paths.
+
 ### Fixed
 
 - `doctor` now reports malformed native agent configs and managed plugin files as `PARSE` errors instead of a misleading `DRIFT: managed server missing`, and continues diagnosing other targets. Severity is always `error` (`exit 1` in default and `--strict` modes), and valid JSONC with comments/trailing commas is not flagged (`MCP-10`).

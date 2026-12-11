@@ -28,6 +28,9 @@ function normalizeSeparators(value: string): string {
  * Portable forms:
  * - project scope: relative to `ctx.cwd` (e.g. `.cursor/mcp.json`);
  * - any scope: `~/...` under `ctx.homeDir`;
+ * - any scope: `$CODEX_HOME/...` when `ctx.env.CODEX_HOME` is absolute and the
+ *   path is inside it (checked before `~/` so a `CODEX_HOME` inside home still
+ *   records `$CODEX_HOME/...`);
  * - any scope: `$XDG_CONFIG_HOME/...` when the env root is absolute and the
  *   path is inside it;
  * - any scope: `$APPDATA/...` when the env root is absolute and the path is
@@ -54,6 +57,12 @@ export function toPortablePath(
   if (scope === 'project') {
     candidates.push({ base: ctx.cwd, prefix: '' })
   }
+
+  const codexHome = ctx.env.CODEX_HOME
+  if (codexHome && p.isAbsolute(p.normalize(normalizeSeparators(codexHome)))) {
+    candidates.push({ base: codexHome, prefix: '$CODEX_HOME/' })
+  }
+
   candidates.push({ base: ctx.homeDir, prefix: '~/' })
 
   const xdgConfigHome = ctx.env.XDG_CONFIG_HOME

@@ -128,11 +128,13 @@ agents-mcp/
 │   │   └── gitignore.ts              # minimal `.env` / state protection
 │   ├── adapters/
 │   │   ├── types.ts                  # AgentAdapter contract
-│   │   ├── shared.ts                 # JSONC helpers + env translation
+│   │   ├── shared.ts                 # JSONC/TOML helpers + env translation
 │   │   ├── claude-code.ts
 │   │   ├── cursor.ts
 │   │   ├── vscode.ts
 │   │   ├── opencode.ts
+│   │   ├── codex.ts                  # TOML adapter (ADR-0016)
+│   │   ├── toml.ts                   # smol-toml validation + pure block editor
 │   │   ├── windsurf.ts
 │   │   ├── zed.ts
 │   │   └── index.ts                  # registry + detection
@@ -193,7 +195,8 @@ export const SERVER_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/
 
 /** Deterministic order for conflict resolution and reporting. */
 export const AGENT_ORDER = [
-  'claude-code', 'cursor', 'vscode', 'opencode', 'zed', 'windsurf',
+  'claude-code', 'cursor', 'vscode', 'opencode', 'codex', 'zed',
+  'windsurf', 'antigravity',
 ] as const
 ```
 
@@ -529,12 +532,13 @@ Deterministic serialization (`serializeState` in `core/state.ts`):
 
 ```ts
 export type ConfigScope = 'project' | 'global'
-export type EnvSyntax = 'posix' | 'env-colon' | 'brace-env'
+export type EnvSyntax = 'posix' | 'env-colon' | 'brace-env' | 'env-vars'
 
 export type WarningCode =
   | 'DEFAULT_DROPPED' | 'CWD_UNSUPPORTED' | 'TARGETS_NOT_NATIVE'
   | 'SCOPE_UNSUPPORTED' | 'TRANSPORT_INFERRED' | 'UNKNOWN_FIELD_DROPPED'
   | 'AMBIGUOUS_ENTRY' | 'UNKNOWN_PLACEHOLDER' | 'DISABLE_UNSUPPORTED'
+  | 'TRANSPORT_UNSUPPORTED' | 'PLACEHOLDER_UNSUPPORTED'
   | 'MANUAL_ENTRY_PRESERVED'
 
 export interface Warning {
@@ -547,7 +551,7 @@ export interface Warning {
 
 export interface AdapterCapabilities {
   readonly scopes: readonly ConfigScope[]
-  readonly format: 'json' | 'jsonc'
+  readonly format: 'json' | 'jsonc' | 'toml'
   readonly envSyntax: EnvSyntax
   readonly nativeDefault: boolean
   readonly nativeDisabled: boolean
@@ -616,7 +620,19 @@ false positives whenever the user reformats a file.
 - `~/.claude.json` and `.zed/settings.json` are large multi-purpose files: never
   re-serialize the whole document.
 
-### 9.4 Behavior matrix
+### 9.4 TOML write strategy (Codex, ADR-0016)
+
+- `smol-toml` is used **only** for parse/validation (syntax check and fail-closed reparse of the produced string); it is never used to serialize or re-emit the document.
+- `src/adapters/toml.ts` is a pure module exposing `parseToml`, `serializeTomlValue`, `quoteTomlKey`, and `applyMcpServers`. It implements a byte-level block editor over the raw text:
+  - scans statements (table headers and key/value pairs) while respecting basic/literal strings, multi-line strings, and multi-line array/inline-table values, so `]` or `#` inside those spans never ends a statement early;
+  - preserves LF/CRLF line endings, comments, and unrelated sections byte-for-byte;
+  - edits only `[mcp_servers.*]` derived statements (`command`, `args`, `cwd`, `env`, `env_vars`, `url`, `bearer_token_env_var`, `http_headers`, `env_http_headers`), reinserted immediately after each table header in a fixed order;
+  - appends new servers as `[mcp_servers."<name>"]` blocks and removes previous managed servers (and their sub-tables) no longer produced;
+  - aborts with a clear, non-secret error on non-editable layouts (root `mcp_servers` scalar/inline table, dotted-key form, `[[mcp_servers...]]`);
+  - ends the result with exactly one trailing newline in the document's EOL style;
+  - re-parses the produced string with `smol-toml` before returning and rethrows on failure (fail closed — the user's file is never corrupted).
+
+### 9.5 Behavior matrix
 
 The normative per-agent mapping is in [`MATRIX.md`](./MATRIX.md). Adapter
 implementation must satisfy:
@@ -630,7 +646,7 @@ implementation must satisfy:
 - `:-default` is dropped outside `claude-code` (`DEFAULT_DROPPED`);
 - `detect()` uses file/directory existence only (no `PATH` probing — that belongs
   to `doctor`).
-### 9.5 Registry (`src/adapters/index.ts`)
+### 9.6 Registry (`src/adapters/index.ts`)
 
 - `adapters: readonly AgentAdapter[]` in `AGENT_ORDER`.
 - `getAdapter(id)`, `getAdapters(ids?)`.
@@ -809,7 +825,13 @@ Checks, in order, each producing a structured result:
 4. **Drift:** for each target agent and each name in state, compare
    `adapter.compile(server)` with the parsed on-disk entry (deep equality after
    normalization); missing/extra/changed = drift. Ignore formatting and unmanaged
-   entries.
+   entries. Native parse is format-aware: `jsonc-parser` for `json`/`jsonc`,
+   `smol-toml` for `toml`. Malformed TOML yields a single `PARSE` error for that
+   agent (no false `DRIFT`); other agents keep being diagnosed. TOML drift
+   compares only the derived keys (`command`, `args`, `cwd`, `env`, `env_vars`,
+   `url`, `bearer_token_env_var`, `http_headers`, `env_http_headers`); Codex-native
+   extras (`enabled`, `tools.*`, timeouts, OAuth) never produce `DRIFT`. `sse`
+   servers have no Codex entry and never drift.
 5. **State:** unreadable/corrupt state, targets pointing at unsupported scopes.
 6. **Hygiene:** `.env` tracked by Git; placeholders without fallback that resolve
    nowhere.
@@ -868,7 +890,7 @@ Constraints:
 | `tests/core/store.test.ts` | atomic write, minimal serialization, invalid JSONC abort |
 | `tests/core/state.test.ts` | targets persistence, corrupt state, pruning |
 | `tests/core/gitignore.test.ts` | lazy managed block, no duplicate entries, no agent files |
-| `tests/adapters/contract.test.ts` | table-driven contract across all 6 adapters |
+| `tests/adapters/contract.test.ts` | table-driven contract across all 8 adapters |
 | `tests/adapters/<agent>.test.ts` | compile/extract/apply, JSONC preservation, previousManagedNames, CRLF/BOM |
 | `tests/sources/*.test.ts` | direct parsing, GitHub chain, registry, mocked `fetch`, fixtures |
 | `tests/commands/*.test.ts` | integration in temp dirs: `init → add → sync → list → remove`, `import`, `doctor` |

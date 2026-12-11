@@ -111,6 +111,11 @@ describe('toPortablePath global scope (Linux)', () => {
       expected: '~/.config/zed/settings.json',
     },
     {
+      agent: 'codex',
+      native: posix.join(home, '.codex', 'config.toml'),
+      expected: '~/.codex/config.toml',
+    },
+    {
       agent: 'antigravity',
       native: posix.join(home, '.agents', 'plugins'),
       expected: '~/.agents/plugins',
@@ -119,6 +124,34 @@ describe('toPortablePath global scope (Linux)', () => {
 
   it.each(cases)('$agent -> $expected', ({ native, expected }) => {
     expect(toPortablePath(native, 'global', linuxGlobalCtx)).toBe(expected)
+  })
+})
+
+describe('toPortablePath global scope ($CODEX_HOME)', () => {
+  it('uses $CODEX_HOME for an absolute CODEX_HOME root', () => {
+    const ctx = ctxFor('linux', '/repo', '/home/alice', {
+      XDG_CONFIG_HOME: undefined,
+      APPDATA: undefined,
+      CODEX_HOME: '/opt/codex',
+    })
+    expect(
+      toPortablePath(posix.join('/opt/codex', 'config.toml'), 'global', ctx),
+    ).toBe('$CODEX_HOME/config.toml')
+  })
+
+  it('prefers $CODEX_HOME over ~/ when CODEX_HOME is inside home', () => {
+    const ctx = ctxFor('linux', '/repo', '/home/alice', {
+      XDG_CONFIG_HOME: undefined,
+      APPDATA: undefined,
+      CODEX_HOME: posix.join('/home/alice', '.codex'),
+    })
+    expect(
+      toPortablePath(
+        posix.join('/home/alice', '.codex', 'config.toml'),
+        'global',
+        ctx,
+      ),
+    ).toBe('$CODEX_HOME/config.toml')
   })
 })
 
@@ -314,6 +347,7 @@ describe('isPortablePath', () => {
     '$XDG_CONFIG_HOME/opencode/opencode.json',
     '$APPDATA/Code/User/mcp.json',
     '$FOO/bar',
+    '$CODEX_HOME/config.toml',
   ]
 
   it.each(accepted)('accepts %s', (value) => {

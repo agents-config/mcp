@@ -8,6 +8,7 @@ import { removeCommand } from '$/src/commands/remove.command'
 import { persistCanonicalConfig } from '$/src/commands/util'
 import { loadState, emptyState, writeState } from '$/src/core/state'
 import { createSandbox } from '$/tests/helpers/sandbox'
+import { DEFAULT_SCHEMA_URL } from '$/src/config'
 
 describe('commands integration', () => {
   it('init → sync → list flow', async () => {
@@ -574,6 +575,151 @@ describe('commands integration', () => {
       expect(parsed.version).toBe(2)
       expect(parsed.agents['claude-code'].path).toBe('.mcp.json')
       expect(lock).not.toContain(ctx.cwd)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('sync --agents codex writes .codex/config.toml and a portable lock path', async () => {
+    const { ctx, cleanup } = createSandbox()
+    try {
+      persistCanonicalConfig('project', ctx, {
+        $schema: 'https://example.com/schema.json',
+        mcpServers: {
+          github: {
+            type: 'stdio',
+            command: 'npx',
+            args: ['-y', '@modelcontextprotocol/server-github'],
+          },
+        },
+      })
+
+      const run = () =>
+        runSync({
+          scope: 'project',
+          ctx,
+          flag: ['codex'],
+          dryRun: false,
+          yes: true,
+        } as Parameters<typeof runSync>[0])
+
+      const result1 = await run()
+      expect(result1.errors).toEqual([])
+
+      const tomlPath = join(ctx.cwd, '.codex', 'config.toml')
+      const toml1 = readFileSync(tomlPath, 'utf8')
+      expect(toml1).toContain('[mcp_servers.github]')
+      expect(toml1).toContain('command = "npx"')
+
+      const lockPath = join(ctx.cwd, '.agents', 'mcp-lock.json')
+      const lock1Raw = readFileSync(lockPath, 'utf8')
+      const lock1 = JSON.parse(lock1Raw)
+      expect(lock1.version).toBe(2)
+      expect(lock1.agents['codex']?.path).toBe('.codex/config.toml')
+      expect(lock1.agents['codex']?.names).toEqual(['github'])
+      expect(lock1Raw).not.toContain(ctx.cwd)
+      expect(lock1Raw).not.toContain(ctx.homeDir)
+
+      // Second sync is byte-identical (TOML + lock).
+      await run()
+      expect(readFileSync(tomlPath, 'utf8')).toBe(toml1)
+      expect(readFileSync(lockPath, 'utf8')).toBe(lock1Raw)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('import reconstructs stdio + url servers from .codex/config.toml and leaves it byte-identical', async () => {
+    const { ctx, cleanup } = createSandbox()
+    const origCwd = process.cwd()
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as NodeJS.Process['exit'])
+    try {
+      mkdirSync(ctx.cwd, { recursive: true })
+      process.chdir(ctx.cwd)
+      persistCanonicalConfig('project', ctx, {
+        $schema: DEFAULT_SCHEMA_URL,
+        mcpServers: {},
+      })
+      const tomlPath = join(ctx.cwd, '.codex', 'config.toml')
+      mkdirSync(join(ctx.cwd, '.codex'), { recursive: true })
+      writeFileSync(
+        tomlPath,
+        `[mcp_servers.github]\ncommand = "npx"\nargs = ["-y", "pkg"]\n\n[mcp_servers.web]\nurl = "https://example.com/mcp"\n`,
+      )
+      const tomlBefore = readFileSync(tomlPath, 'utf8')
+
+      await importCommand.run!({
+        args: {
+          yes: true,
+          global: false,
+          'no-sync': true,
+          force: false,
+          'extract-secrets': false,
+          _: [],
+        },
+        rawArgs: [],
+      } as unknown as Parameters<NonNullable<typeof importCommand.run>>[0])
+
+      expect(exitSpy).not.toHaveBeenCalled()
+      const canonical = JSON.parse(
+        readFileSync(join(ctx.cwd, '.agents', 'mcp.json'), 'utf8'),
+      )
+      expect(canonical.mcpServers.github).toEqual({
+        type: 'stdio',
+        command: 'npx',
+        args: ['-y', 'pkg'],
+      })
+      expect(canonical.mcpServers.web).toEqual({
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+      })
+      // Import never writes the source TOML file.
+      expect(readFileSync(tomlPath, 'utf8')).toBe(tomlBefore)
+    } finally {
+      exitSpy.mockRestore()
+      process.chdir(origCwd)
+      cleanup()
+    }
+  })
+
+  it('global scope with CODEX_HOME: sync writes $CODEX_HOME/config.toml, lock stores portable path', async () => {
+    const { ctx, dir, cleanup } = createSandbox()
+    ctx.env.CODEX_HOME = join(dir, 'codex-home')
+    try {
+      persistCanonicalConfig('global', ctx, {
+        $schema: 'https://example.com/schema.json',
+        mcpServers: {
+          github: {
+            type: 'stdio',
+            command: 'npx',
+            args: ['-y', 'pkg'],
+          },
+        },
+      })
+
+      const result = await runSync({
+        scope: 'global',
+        ctx,
+        flag: ['codex'],
+        dryRun: false,
+        yes: true,
+      } as Parameters<typeof runSync>[0])
+      expect(result.errors).toEqual([])
+
+      const codexToml = join(dir, 'codex-home', 'config.toml')
+      expect(readFileSync(codexToml, 'utf8')).toContain('[mcp_servers.github]')
+
+      const lockPath = join(ctx.homeDir, '.agents', 'mcp-lock.json')
+      const lock = JSON.parse(readFileSync(lockPath, 'utf8'))
+      expect(lock.version).toBe(2)
+      expect(lock.agents['codex']?.path).toBe('$CODEX_HOME/config.toml')
+      expect(lock.agents['codex']?.names).toEqual(['github'])
+      const lockRaw = readFileSync(lockPath, 'utf8')
+      expect(lockRaw).not.toContain(ctx.homeDir)
+      expect(lockRaw).not.toContain(dir)
+      expect(lockRaw).not.toContain('\\')
     } finally {
       cleanup()
     }

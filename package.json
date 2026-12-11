@@ -56,6 +56,7 @@
     "@clack/prompts": "^1.9.0",
     "citty": "^0.2.2",
     "jsonc-parser": "^3.3.1",
+    "smol-toml": "^1.9.1",
     "string-argv": "^0.4.0",
     "zod": "^4.6.0"
   },

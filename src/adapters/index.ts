@@ -1,5 +1,5 @@
 /**
- * Adapter registry (§9.5): all six adapters in `AGENT_ORDER`, plus lookup,
+ * Adapter registry (§9.5): all eight adapters in `AGENT_ORDER`, plus lookup,
  * detection, and target resolution.
  *
  * `resolveTargets` implements the precedence: `--agents` flag → persisted
@@ -28,6 +28,7 @@ import * as claudeCode from '$/src/adapters/claude-code'
 import * as cursor from '$/src/adapters/cursor'
 import * as vscode from '$/src/adapters/vscode'
 import * as opencode from '$/src/adapters/opencode'
+import * as codex from '$/src/adapters/codex'
 import * as zed from '$/src/adapters/zed'
 import * as windsurf from '$/src/adapters/windsurf'
 import * as antigravity from '$/src/adapters/antigravity'
@@ -84,7 +85,7 @@ export function validateAgentFlag(flag: readonly string[]): AgentId[] {
   return flag as AgentId[]
 }
 
-/** All six adapters, in deterministic `AGENT_ORDER`. */
+/** All eight adapters, in deterministic `AGENT_ORDER`. */
 export const adapters: readonly AgentAdapter[] = [
   buildAdapter(
     claudeCode.id,
@@ -125,6 +126,16 @@ export const adapters: readonly AgentAdapter[] = [
     opencode.compile,
     opencode.extractServers,
     opencode.applyServers,
+  ),
+  buildAdapter(
+    codex.id,
+    codex.displayName,
+    codex.capabilities,
+    codex.getConfigPath,
+    codex.detect,
+    codex.compile,
+    codex.extractServers,
+    codex.applyServers,
   ),
   buildAdapter(
     zed.id,

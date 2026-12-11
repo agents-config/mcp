@@ -122,6 +122,36 @@ An unresolved placeholder without a `:-default` fallback MUST produce a warning 
 When projecting `.agents/mcp.json` into native agent files that use proprietary interpolation syntax, compilers MUST translate `${VAR_NAME}` into the target agent's native format (see [`MATRIX.md`](./MATRIX.md)):
 - **Agents with native fallback support** (e.g., `claude-code`): preserve `${VAR_NAME:-default_value}` as-is.
 - **Agents without native fallback syntax** (`cursor`, `vscode`, `opencode`, `windsurf`, `zed`): discard the `:-default_value` suffix when translating to `${env:VAR_NAME}`, `{env:VAR_NAME}`, or `${VAR_NAME}` and emit a warning so the user knows the fallback was dropped.
+- **OpenAI Codex (`codex`)**: `${VAR}` is **not** interpolated in TOML. Variable names are passed symbolically via `env_vars` / `env_http_headers` / `bearer_token_env_var`; a `:-default_value` suffix produces a `DEFAULT_DROPPED` warning and only the name is kept.
+
+### 5.4 Compilation to OpenAI Codex (`codex`)
+
+**Target files:** project `.codex/config.toml`; global `$CODEX_HOME/config.toml` when `CODEX_HOME` is set and non-empty, otherwise `~/.codex/config.toml`. Root key: `[mcp_servers.<name>]`.
+
+**Format:** TOML, written non-destructively. The compiler touches only `[mcp_servers.*]` derived statements (`command`, `args`, `cwd`, `env`, `env_vars`, `url`, `bearer_token_env_var`, `http_headers`, `env_http_headers`). Comments, manual servers, unrelated sections, and Codex-native keys (`enabled`, `tools.*`, timeouts, OAuth, etc.) are preserved byte-for-byte; unsupported TOML layouts abort the write with a clear error and leave the file untouched.
+
+**`sse`:** `type: "sse"` is not supported natively by Codex. Compilation returns no entry and emits `TRANSPORT_UNSUPPORTED`; the server is skipped and sync continues for the remaining servers and agents.
+
+**Trusted projects:** `.codex/config.toml` is only loaded by Codex for **trusted** projects. The CLI never changes trust and never marks a project as trusted.
+
+| Canonical | Codex (`stdio`) | Codex (`streamable-http`) |
+| :--- | :--- | :--- |
+| `type: "stdio"`, `command` | `[mcp_servers.<name>] command = "..."` | — |
+| `args` non-empty | `args = ["..."]` | — |
+| `cwd` | `cwd = "..."` (native) | — |
+| `env[K] = "${K}"` | `env_vars = ["K"]` | — |
+| `env[K] = "${K:-fallback}"` | `env_vars = ["K"]` + `DEFAULT_DROPPED` | — |
+| `env[K] = "static"` | `env = { K = "static" }` | — |
+| `env` without 1:1 mapping | omitted + `PLACEHOLDER_UNSUPPORTED` | — |
+| placeholder in `command`/`args` | preserved verbatim + `PLACEHOLDER_UNSUPPORTED` | — |
+| `type: "streamable-http"`, `url` | — | `url = "..."` |
+| `Authorization: "Bearer ${TOKEN}"` | — | `bearer_token_env_var = "TOKEN"` |
+| `Authorization: "Bearer ${TOKEN:-fallback}"` | — | `bearer_token_env_var = "TOKEN"` + `DEFAULT_DROPPED` |
+| `H: "${VAR}"` | — | `env_http_headers = { "H" = "VAR" }` |
+| `H: "static"` | — | `http_headers = { "H" = "static" }` |
+| placeholder in `url` | — | preserved verbatim + `PLACEHOLDER_UNSUPPORTED` |
+
+Empty maps/lists are omitted. Literal secret values are never invented or expanded.
 
 ---
 
@@ -136,6 +166,7 @@ To ensure interoperability across `targets` arrays and compiler adapters, the sp
 * `windsurf` — Windsurf IDE
 * `zed` — Zed Editor
 * `antigravity` — Antigravity agent (per-plugin MCP configs)
+* `codex` — OpenAI Codex (CLI, desktop app, IDE extension)
 
 ---
 

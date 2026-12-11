@@ -131,12 +131,13 @@ describe('canonical schema', () => {
     expect(result.success).toBe(false)
   })
 
-  it('AgentIdSchema enumerates the seven agents', () => {
+  it('AgentIdSchema enumerates the eight agents', () => {
     expect(AgentIdSchema.options).toEqual([
       'claude-code',
       'cursor',
       'vscode',
       'opencode',
+      'codex',
       'windsurf',
       'zed',
       'antigravity',

@@ -13,7 +13,7 @@ import type { CanonicalServer, AgentIdSchema } from '$/src/core/schema'
 
 export type AgentId = z.infer<typeof AgentIdSchema>
 
-export type EnvSyntax = 'posix' | 'env-colon' | 'brace-env'
+export type EnvSyntax = 'posix' | 'env-colon' | 'brace-env' | 'env-vars'
 
 export type WarningCode =
   | 'DEFAULT_DROPPED'
@@ -26,6 +26,8 @@ export type WarningCode =
   | 'UNKNOWN_PLACEHOLDER'
   | 'DISABLE_UNSUPPORTED'
   | 'MANUAL_ENTRY_PRESERVED'
+  | 'TRANSPORT_UNSUPPORTED'
+  | 'PLACEHOLDER_UNSUPPORTED'
 
 export interface Warning {
   code: WarningCode
@@ -37,7 +39,7 @@ export interface Warning {
 
 export interface AdapterCapabilities {
   readonly scopes: readonly ConfigScope[]
-  readonly format: 'json' | 'jsonc'
+  readonly format: 'json' | 'jsonc' | 'toml'
   readonly envSyntax: EnvSyntax
   readonly nativeDefault: boolean
   readonly nativeDisabled: boolean

@@ -20,6 +20,7 @@ context, the decision, the alternatives rejected, and the accepted trade-offs.
 | [0013](./0013-non-destructive-antigravity-and-additive-sync-targets.md) | Non-destructive Antigravity sync and additive `state.targets` | Accepted |
 | [0014](./0014-mcp-lock-and-authoritative-sync.md) | `mcp-lock.json` and authoritative `sync` | Partially superseded by ADR-0015 |
 | [0015](./0015-portable-mcp-lock.md) | Portable `.agents/mcp-lock.json` (`version: 2`) | Accepted |
+| [0016](./0016-codex-toml-adapter.md) | TOML adapter for Codex — `smol-toml` for validation, pure block editor for writes | Accepted |
 
 ## Conventions
 

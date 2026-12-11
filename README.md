@@ -6,7 +6,7 @@
   <p><strong>One <code>.agents/mcp.json</code> to rule them all.</strong></p>
 
   <p>
-    A tool-agnostic specification and CLI compiler for managing Model Context Protocol (MCP) servers across Claude Code, Cursor, VS Code, OpenCode, Windsurf, Zed, and Antigravity.
+    A tool-agnostic specification and CLI compiler for managing Model Context Protocol (MCP) servers across Claude Code, Cursor, VS Code, OpenCode, Windsurf, Zed, Antigravity, and OpenAI Codex — eight agents in total.
   </p>
 
   <p>
@@ -52,8 +52,8 @@ Because the `.agents/` namespace is already the de facto industry standard for a
                                │
       ┌──────────────┬─────────┴─────────┬──────────────┐
       ▼              ▼                   ▼              ▼
-  .mcp.json   .cursor/mcp.json    .vscode/mcp.json   opencode.json
-(Claude Code)     (Cursor)           (VS Code)        (OpenCode)
+  .mcp.json   .cursor/mcp.json    .vscode/mcp.json   opencode.json   .codex/config.toml
+(Claude Code)     (Cursor)           (VS Code)        (OpenCode)      (OpenAI Codex)
 ```
 
 Native files are managed **in place**: unrelated settings, arrays such as VS Code
@@ -70,7 +70,7 @@ Migrate and unify everything in one command:
 npx @agents-config/mcp import
 ```
 
-This scans your workspace for existing agent configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `opencode.json`, `.zed/settings.json`), deduplicates servers, extracts hardcoded secrets into `.env` + `.env.example`, generates `.agents/mcp.json`, and keeps your active agents synced. Your existing agent files are updated in place, never deleted.
+This scans your workspace for existing agent configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `opencode.json`, `.zed/settings.json`, `.codex/config.toml`), deduplicates servers, extracts hardcoded secrets into `.env` + `.env.example`, generates `.agents/mcp.json`, and keeps your active agents synced. Your existing agent files are updated in place, never deleted.
 
 ### Starting from scratch?
 
@@ -125,7 +125,7 @@ Example:
 
 ## Key Features
 
-- **Zero-Friction Onboarding (`import`):** Absorbs existing configurations from 6+ agents without manual rewriting.
+- **Zero-Friction Onboarding (`import`):** Absorbs existing configurations from 7+ agents without manual rewriting.
 - **Non-Destructive by Design:** AST-level edits (`jsonc-parser`) keep comments, VS Code `inputs`, and non-MCP settings intact — and native agent files are never deleted or moved.
 - **Secret Hygiene by Default:** Enforces `${VAR}` placeholders in versioned configs while syncing required keys to `.env` and `.env.example`.
 - **Environment Diagnostics (`doctor`):** Validates schema compliance, checks missing `.env` variables, verifies local binaries (`npx`, `uvx`, `docker`), detects configuration drift semantically, and reports malformed native/plugin config files as `PARSE` errors.
@@ -133,17 +133,26 @@ Example:
 
 ## Supported Agents
 
-| Agent           | Project Config       | Global Config                            | Env Syntax Translated  |
-| :-------------- | :------------------- | :--------------------------------------- | :--------------------- |
-| **Claude Code** | `.mcp.json`          | `~/.claude.json`                         | `${VAR}`               |
-| **Cursor**      | `.cursor/mcp.json`   | `~/.cursor/mcp.json`                     | `${env:VAR}`           |
-| **VS Code**     | `.vscode/mcp.json`   | User Profile `mcp.json`                  | `${env:VAR}`           |
-| **OpenCode**    | `opencode.json`      | `~/.config/opencode/opencode.json`       | `{env:VAR}`            |
-| **Windsurf**    | _(Global only)_      | `~/.codeium/windsurf/mcp_config.json`    | `${env:VAR}`           |
-| **Zed**         | `.zed/settings.json` | `~/.config/zed/settings.json`            | `${VAR}`               |
-| **Antigravity** | _(per-plugin)_       | `.agents/plugins/<name>/mcp_config.json` | `serverUrl` (HTTP/SSE) |
+| Agent            | Project Config       | Global Config                                       | Env Syntax Translated                                    |
+| :--------------- | :------------------- | :-------------------------------------------------- | :------------------------------------------------------- |
+| **Claude Code**  | `.mcp.json`          | `~/.claude.json`                                    | `${VAR}`                                                 |
+| **Cursor**       | `.cursor/mcp.json`   | `~/.cursor/mcp.json`                                | `${env:VAR}`                                             |
+| **VS Code**      | `.vscode/mcp.json`   | User Profile `mcp.json`                             | `${env:VAR}`                                             |
+| **OpenCode**     | `opencode.json`      | `~/.config/opencode/opencode.json`                  | `{env:VAR}`                                              |
+| **Windsurf**     | _(Global only)_      | `~/.codeium/windsurf/mcp_config.json`               | `${env:VAR}`                                             |
+| **Zed**          | `.zed/settings.json` | `~/.config/zed/settings.json`                       | `${VAR}`                                                 |
+| **Antigravity**  | _(per-plugin)_       | `.agents/plugins/<name>/mcp_config.json`            | `serverUrl` (HTTP/SSE)                                   |
+| **OpenAI Codex** | `.codex/config.toml` | `$CODEX_HOME/config.toml` or `~/.codex/config.toml` | `env_vars` / `env_http_headers` / `bearer_token_env_var` |
 
 See the full field-by-field translation rules in [`spec/MATRIX.md`](./spec/MATRIX.md).
+
+### OpenAI Codex (`codex`)
+
+- **Project config:** `.codex/config.toml` (repository root). **Global config:** `$CODEX_HOME/config.toml` when `CODEX_HOME` is set and non-empty, otherwise `~/.codex/config.toml`. Root key: `[mcp_servers.<name>]`.
+- **Env syntax:** Codex does not interpolate `${VAR}` inside TOML. Variable names are carried via `env_vars`, `env_http_headers`, and `bearer_token_env_var`; literal secret values are never written.
+- **Trusted projects:** `.codex/config.toml` is only loaded by Codex for **trusted** projects. The CLI never changes trust and never marks a project as trusted.
+- **`sse` skipped:** `type: "sse"` servers are skipped with a `TRANSPORT_UNSUPPORTED` warning; sync continues for the remaining servers.
+- **Preserved on sync:** Codex-specific keys outside the compiler's derived set — `enabled`, `tools.*`, timeouts, OAuth fields, comments, and manual servers — are preserved byte-for-byte. Only `[mcp_servers.*]` derived statements (`command`, `args`, `cwd`, `env`, `env_vars`, `url`, `bearer_token_env_var`, `http_headers`, `env_http_headers`) are touched.
 
 Remote servers use **Streamable HTTP** (`type: "streamable-http"`) or the legacy **SSE** (`type: "sse"`).
 
