@@ -29,7 +29,7 @@ export interface ApplyServerEntriesOptions {
   readonly managed: string[]
   /** Previously managed names (from sync state) to prune when no longer produced. */
   readonly previous: ReadonlySet<string>
-  readonly format: 'json' | 'jsonc'
+  readonly format: 'json' | 'jsonc' | 'toml'
 }
 
 /**
