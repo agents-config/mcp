@@ -531,6 +531,9 @@ export function applyServers(
   const managed: string[] = []
   for (const [name, server] of Object.entries(servers)) {
     const { entry, warnings: fieldWarnings } = compile(server)
+    // Warnings are emitted even when the server has no native form (sse), so
+    // `sync` surfaces `TRANSPORT_UNSUPPORTED` instead of silently skipping.
+    warnings.push(...fieldWarnings)
     if (entry !== null) {
       entries.push({
         name,
@@ -540,7 +543,6 @@ export function applyServers(
         >,
       })
       managed.push(name)
-      warnings.push(...fieldWarnings)
     }
   }
 

@@ -766,8 +766,9 @@ command = "kept-cmd"
     )
     expect(managedNames).toEqual([])
     expect(content).not.toContain('[mcp_servers.')
-    // compile warnings are discarded when entry is null (sse).
-    expect(warnings).toEqual([])
+    // The server is skipped, but the lossy mapping must still reach `sync`.
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]!.code).toBe('TRANSPORT_UNSUPPORTED')
   })
 
   it('byte idempotence: r3.content === r2.content for a realistic config', () => {
