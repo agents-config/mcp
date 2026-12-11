@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">Agents Config MCP Logo — Concept 1: Vertex-Aligned MCP Letters</title>
+  <desc id="desc">Minimalist full-bleed dark obsidian icon matching the Agents Config modular hexagonal hub, with geometric M, C, and P letters arranged toward the three outer vertices around a central emerald dot.</desc>
+  <defs>
+    <radialGradient id="bg-glow-m1" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#162231"/>
+      <stop offset="60%" stop-color="#0E131B"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </radialGradient>
+    <radialGradient id="core-glow-m1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emerald-dot-m1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <radialGradient id="unified-circuit-m1" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="154">
+      <stop offset="56%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed square background -->
+  <rect width="512" height="512" fill="url(#bg-glow-m1)"/>
+
+  <!-- Central ambient glow -->
+  <circle cx="256" cy="256" r="126" fill="url(#core-glow-m1)"/>
+
+  <!-- Subtle dark inner backdrop -->
+  <circle cx="256" cy="256" r="90" fill="#0B1018" fill-opacity="0.55"/>
+
+  <!-- Outer open modular hexagon (same 15px structural frame as Agents Config) -->
+  <g fill="none" stroke="#E2E8F0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.92">
+    <path d="M 290 100 L 408 168 L 408 305"/>
+    <path d="M 374 364 L 256 432 L 138 364"/>
+    <path d="M 104 305 L 104 168 L 222 100"/>
+  </g>
+
+  <!-- Unified central ring + 3 radial spokes (10.5px welded emerald-to-cyan circuit) -->
+  <g fill="none" stroke="url(#unified-circuit-m1)" stroke-width="10.5" stroke-linecap="round">
+    <circle cx="256" cy="256" r="90"/>
+    <line x1="256" y1="166" x2="256" y2="110"/>
+    <line x1="178.1" y1="301" x2="129.6" y2="329"/>
+    <line x1="333.9" y1="301" x2="382.4" y2="329"/>
+  </g>
+
+  <!-- Outer satellite nodes -->
+  <circle cx="256" cy="80" r="16" fill="#F8FAFC"/>
+  <circle cx="104" cy="344" r="16" fill="#F8FAFC"/>
+  <circle cx="408" cy="344" r="16" fill="#F8FAFC"/>
+
+  <!-- Geometric M (top vertex direction), C (bottom-left vertex direction), P (bottom-right vertex direction) -->
+  <g fill="none" stroke="#F8FAFC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- M centered at (256, 211) -->
+    <path d="M 237 229 L 237 195 L 256 215 L 275 195 L 275 229"/>
+    <!-- C centered at (216, 281) -->
+    <path d="M 229 267 A 17 17 0 1 0 229 295"/>
+    <!-- P centered at (296, 281) -->
+    <path d="M 286 298 L 286 264 L 299 264 A 9.5 9.5 0 0 1 299 283 L 286 283"/>
+  </g>
+
+  <!-- Central emerald focal dot anchoring M · C · P -->
+  <circle cx="256" cy="260" r="10.5" fill="url(#emerald-dot-m1)"/>
+</svg>

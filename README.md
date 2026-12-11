@@ -1,12 +1,20 @@
-# agents-mcp
+<div align="center">
+  <img src="./assets/agents-config-mcp-logo.svg" alt="Agents Config MCP Logo" width="128" height="128" />
 
-**One `.agents/mcp.json` to rule them all.**
+  <h1>agents-mcp</h1>
 
-A tool-agnostic specification and CLI compiler for managing Model Context Protocol (MCP) servers across Claude Code, Cursor, VS Code, OpenCode, Windsurf, Zed, and Antigravity.
+  <p><strong>One <code>.agents/mcp.json</code> to rule them all.</strong></p>
 
-[![npm version](https://img.shields.io/npm/v/@agents-config/mcp.svg)](https://www.npmjs.com/package/@agents-config/mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Spec: v0.1.0](https://img.shields.io/badge/Spec-v0.1.0-emerald.svg)](./spec/SPEC.md)
+  <p>
+    A tool-agnostic specification and CLI compiler for managing Model Context Protocol (MCP) servers across Claude Code, Cursor, VS Code, OpenCode, Windsurf, Zed, and Antigravity.
+  </p>
+
+  <p>
+    <a href="https://www.npmjs.com/package/@agents-config/mcp"><img src="https://img.shields.io/npm/v/@agents-config/mcp.svg" alt="npm version" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+    <a href="./spec/SPEC.md"><img src="https://img.shields.io/badge/Spec-v0.1.0-emerald.svg" alt="Spec: v0.1.0" /></a>
+  </p>
+</div>
 
 ---
 
