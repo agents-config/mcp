@@ -732,7 +732,7 @@ default are needed, the default wins and the decision is printed.
 | `sync` | Validate canonical; targets = `--agents` → `state.targets`; compile per adapter; write; update state; print summary. Zero targets → materialize plugins, print guidance, exit `0`; never writes native agent files. Idempotent: a second run produces no byte changes. |
 | `remove <name>` | Name must exist, else exit `1`. Remove from canonical, then `sync` unless `--no-sync`. |
 | `list` | Read-only table: name, type, command/URL, and per-agent sync status. `--all` includes the global file and marks shadowed entries (project wins). |
-| `doctor` | Schema, env resolution (all string fields), stdio binaries (`PATH` + `PATHEXT`, skip shell builtins), semantic drift per managed entry, unsupported-scope warnings, `.env`-tracked warning, state sanity. Exit `1` on errors; `--strict` promotes warnings. |
+| `doctor` | Schema, env resolution (all string fields), stdio binaries (`PATH` + `PATHEXT`, skip shell builtins), semantic drift per managed entry, parse errors for malformed native/plugin config files (`PARSE`), unsupported-scope warnings, `.env`-tracked warning, state sanity. Exit `1` on errors; `--strict` promotes warnings. |
 
 Exit codes: `0` success, `1` validation/runtime failure, `2` usage error, `130`
 interrupted.
